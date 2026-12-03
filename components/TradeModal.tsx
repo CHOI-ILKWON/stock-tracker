@@ -18,13 +18,13 @@ export default function TradeModal({ type, stockName, currency = 'KRW', maxShare
   const [date, setDate] = useState(new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Seoul' }));
   const [funding, setFunding] = useState<'personal' | 'dividend'>('personal');
   const [dividendSourceId, setDividendSourceId] = useState('');
-  const [price, setPrice] = useState('');
+  const [settledAmount, setSettledAmount] = useState('');
   const [shares, setShares] = useState('');
 
-  const numPrice = (parseFloat(price) || 0);
+  const amount = Number(settledAmount);
   const numShares = (parseFloat(shares) || 0);
-  const amount = numPrice * numShares;
-  const isValid = Number.isFinite(numPrice) && Number.isFinite(numShares) && numPrice > 0 && numShares > 0 && !!date && (!minDate || date >= minDate) && (type !== 'sell' || maxShares == null || numShares <= maxShares) && (type !== 'buy' || funding !== 'dividend' || dividendSources.some(e => e.id === dividendSourceId && e.date <= date));
+  const numPrice = numShares > 0 ? amount / numShares : 0;
+  const isValid = Number.isFinite(amount) && Number.isFinite(numShares) && amount > 0 && numShares > 0 && !!date && (!minDate || date >= minDate) && (type !== 'sell' || maxShares == null || numShares <= maxShares) && (type !== 'buy' || funding !== 'dividend' || dividendSources.some(e => e.id === dividendSourceId && e.date <= date));
 
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
@@ -82,21 +82,6 @@ export default function TradeModal({ type, stockName, currency = 'KRW', maxShare
           </div>
           <div>
             <label className="block text-xs text-gray-500 mb-1">
-              {isBuy ? '매수' : '매도'} 단가 ({currency})
-            </label>
-            <input
-              type="number"
-              value={price}
-              onChange={(e) => setPrice(e.target.value)}
-              placeholder="0"
-              min="0.000001"
-              step="any"
-              className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-gray-300"
-              autoFocus
-            />
-          </div>
-          <div>
-            <label className="block text-xs text-gray-500 mb-1">
               {isBuy ? '매수' : '매도'} 주수
             </label>
             <input
@@ -107,8 +92,15 @@ export default function TradeModal({ type, stockName, currency = 'KRW', maxShare
               min="0.000001"
               step="any"
               className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-gray-300"
+              autoFocus
             />
           </div>
+          <label className="block text-xs text-gray-500">
+            {isBuy ? '실제 결제한 총액' : '실제로 받은 총액'} ({currency})
+            <input type="number" min="0.000001" step="any" value={settledAmount}
+              onChange={e => setSettledAmount(e.target.value)} placeholder="수수료·세금 반영 후 금액"
+              className="mt-1 w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-gray-300" />
+          </label>
           <div className="bg-gray-50 rounded-lg px-3 py-2.5 flex justify-between items-center">
             <span className="text-xs text-gray-500">{isBuy ? '매수' : '매도'}금액</span>
             <span className="text-sm font-bold text-gray-900 tabular-nums">

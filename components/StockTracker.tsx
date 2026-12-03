@@ -19,6 +19,7 @@ import OverviewTab from './OverviewTab';
 import StockTab from './StockTab';
 import AddStockModal from './AddStockModal';
 import CashLedger, { CashEntry, CashSummary } from './CashLedger';
+import DividendReinvestment from './DividendReinvestment';
 
 const EMPTY_TECH: Technicals = {
   ma20: null, ma60: null, rsi14: null, ma20Yesterday: null, recentCloses: [],
@@ -233,6 +234,52 @@ export default function StockTracker() {
     });
   }, [trades]);
 
+  const addDividendReinvestment = useCallback((input: {
+    account: 'mini' | 'shin'; date: string; sourceId: string; targetId: string;
+    dividendUsd: number; shares: number; purchaseKrw: number; remainder: number;
+  }): string | null => {
+    const target = holdingsRef.current.find(h => h.id === input.targetId);
+    const source = holdingsRef.current.find(h => h.id === input.sourceId);
+    const matches = (h: StockHolding) => h.market === 'US' &&
+      (h.id.startsWith(input.account + '_') || h.account === (input.account === 'mini' ? '미니스탁' : '신한투자'));
+    if (!target || !source || !matches(target) || !matches(source) ||
+      target.currency !== (input.account === 'mini' ? 'KRW' : 'USD')) return '계좌와 종목을 다시 확인해 주세요.';
+    const usedUsd = input.account === 'shin' ? input.dividendUsd - input.remainder : input.dividendUsd;
+    if (![input.dividendUsd, input.shares, input.purchaseKrw, input.remainder].every(Number.isFinite) ||
+      input.dividendUsd <= 0 || input.shares <= 0 || input.purchaseKrw <= 0 || input.remainder < 0 ||
+      (input.account === 'shin' && usedUsd <= 0)) return '배당금, 매수 금액, 주수와 잔액을 확인해 주세요.';
+    const amount = input.account === 'mini' ? input.purchaseKrw : usedUsd;
+    const exchangeRate = input.purchaseKrw / usedUsd;
+    const id = crypto.randomUUID();
+    const dividend: CashEntry = { id, date: input.date, account: input.account,
+      kind: 'dividend', currency: 'USD', amount: input.dividendUsd, stockId: input.sourceId,
+      purchaseKrw: input.purchaseKrw, remainder: input.remainder, targetId: input.targetId };
+    const conversion: CashEntry[] = input.account === 'mini' ? [{
+      id: crypto.randomUUID(), date: input.date, account: 'mini', kind: 'exchange',
+      currency: 'USD', amount: input.dividendUsd,
+      received: input.purchaseKrw + input.remainder, sourceDividendId: id,
+    }] : [];
+    const newTrade: Trade = { id: crypto.randomUUID(), type: 'buy', date: input.date,
+      shares: input.shares, amount, price: amount / input.shares, funding: 'dividend',
+      dividendSourceId: id, exchangeRate };
+    try {
+      const saved = JSON.parse(localStorage.getItem('portfolioCashLedgerV1') ?? '{}');
+      const savedTrades: Record<string, Trade[]> = JSON.parse(localStorage.getItem('stockTrades') ?? '{}');
+      const nextCash = { ...saved, entries: [...(saved.entries ?? []), dividend, ...conversion] };
+      const nextTrades = { ...savedTrades, [input.targetId]: [...(savedTrades[input.targetId] ?? []), newTrade]
+        .sort((a, b) => a.date.localeCompare(b.date)) };
+      const beforeCash = localStorage.getItem('portfolioCashLedgerV1');
+      localStorage.setItem('portfolioCashLedgerV1', JSON.stringify(nextCash));
+      try { localStorage.setItem('stockTrades', JSON.stringify(nextTrades)); }
+      catch (error) { if (beforeCash == null) localStorage.removeItem('portfolioCashLedgerV1');
+        else localStorage.setItem('portfolioCashLedgerV1', beforeCash); throw error; }
+      setTrades(nextTrades);
+      setCashEntries(nextCash.entries);
+      window.dispatchEvent(new Event('portfolioCashLedgerChanged'));
+      return null;
+    } catch { return '저장하지 못했습니다. 다시 시도해 주세요.'; }
+  }, []);
+
   // ── Derived data ─────────────────────────────────────────────────
   const indices = useMemo<IndexQuote[]>(() => {
     return INDEX_SYMBOLS.map((idx) => {
@@ -357,7 +404,7 @@ export default function StockTracker() {
           indices={indices}
           loading={loading}
           onAddStock={() => setShowAddModal(true)}
-        /><CashLedger holdings={holdings} trades={trades} fx={priceData['KRW=X']?.price ?? undefined} onSummaryChange={setCashSummary} onEntriesChange={setCashEntries} /></div>
+        /><DividendReinvestment holdings={holdings} entries={cashEntries} trades={trades} onSave={addDividendReinvestment} /><CashLedger holdings={holdings} trades={trades} fx={priceData['KRW=X']?.price ?? undefined} onSummaryChange={setCashSummary} onEntriesChange={setCashEntries} /></div>
       ) : (
         <StockTab key={holdings[activeTab - 1]?.id}
           stock={computedStocks[activeTab - 1]}
