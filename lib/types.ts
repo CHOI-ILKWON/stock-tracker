@@ -75,6 +75,7 @@ export interface Trade {
   shares: number;
   amount: number; // price * shares
   funding?: 'personal' | 'dividend';
+  dividendSourceId?: string;
   historical?: boolean;
   exchangeRate?: number;
 }

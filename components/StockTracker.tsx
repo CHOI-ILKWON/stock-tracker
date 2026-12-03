@@ -18,7 +18,7 @@ import importedTrades from '@/lib/imported-trades.json';
 import OverviewTab from './OverviewTab';
 import StockTab from './StockTab';
 import AddStockModal from './AddStockModal';
-import CashLedger, { CashSummary } from './CashLedger';
+import CashLedger, { CashEntry, CashSummary } from './CashLedger';
 
 const EMPTY_TECH: Technicals = {
   ma20: null, ma60: null, rsi14: null, ma20Yesterday: null, recentCloses: [],
@@ -38,6 +38,7 @@ export default function StockTracker() {
   const [highPrices, setHighPrices] = useState<Record<string, number>>({});
   const [trades, setTrades] = useState<Record<string, Trade[]>>({});
   const [cashSummary, setCashSummary] = useState<CashSummary | null>(null);
+  const [cashEntries, setCashEntries] = useState<CashEntry[]>([]);
   const [personalBasis, setPersonalBasis] = useState<Record<string, number | null>>({ mini: null, shin: null });
   useEffect(() => {
     try { setPersonalBasis({ mini: null, shin: null, ...JSON.parse(localStorage.getItem('usPersonalBasisV1') ?? '{}') }); } catch {}
@@ -356,7 +357,7 @@ export default function StockTracker() {
           indices={indices}
           loading={loading}
           onAddStock={() => setShowAddModal(true)}
-        /><CashLedger holdings={holdings} trades={trades} fx={priceData['KRW=X']?.price ?? undefined} onSummaryChange={setCashSummary} /></div>
+        /><CashLedger holdings={holdings} trades={trades} fx={priceData['KRW=X']?.price ?? undefined} onSummaryChange={setCashSummary} onEntriesChange={setCashEntries} /></div>
       ) : (
         <StockTab key={holdings[activeTab - 1]?.id}
           stock={computedStocks[activeTab - 1]}
@@ -367,6 +368,10 @@ export default function StockTracker() {
           }
           loading={loading}
           trades={trades[holdings[activeTab - 1]?.id ?? ''] ?? []}
+          dividendsReceived={cashEntries.filter(e => e.kind === 'dividend' && e.stockId === holdings[activeTab - 1]?.id)}
+          dividendSources={cashEntries.filter(e => e.kind === 'dividend' && (e.account === (holdings[activeTab - 1]?.id.startsWith('mini_') || holdings[activeTab - 1]?.account === '미니스탁' ? 'mini' : 'shin'))).map(e => ({
+            id: e.id, date: e.date, label: `${e.date} ${holdings.find(h => h.id === e.stockId)?.name ?? '종목 미지정'} ${e.amount} ${e.currency}${cashEntries.some(x => x.kind === 'exchange' && x.sourceDividendId === e.id) ? ' · 환전 기록 있음' : ''}`
+          }))}
           onAddTrade={(trade) => addTrade(holdings[activeTab - 1].id, trade)}
           onDeleteTrade={(tradeId) => deleteTrade(holdings[activeTab - 1].id, tradeId)}
           onDeleteStock={() => deleteHolding(holdings[activeTab - 1].id)}

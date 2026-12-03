@@ -6,7 +6,8 @@ import { money } from '@/lib/portfolio';
 type Account = 'mini' | 'shin';
 type Currency = 'USD' | 'KRW';
 type Kind = 'deposit' | 'withdraw' | 'exchange' | 'dividend';
-type Entry = { id: string; date: string; account: Account; kind: Kind; currency: Currency; amount: number; received?: number; note?: string };
+export type CashEntry = { id: string; date: string; account: Account; kind: Kind; currency: Currency; amount: number; stockId?: string; sourceDividendId?: string; received?: number; note?: string };
+type Entry = CashEntry;
 const key = 'portfolioCashLedgerV1';
 const accounts: Account[] = ['mini', 'shin'];
 const names: Record<Account, string> = { mini: '\uBBF8\uB2C8\uC2A4\uD0C1', shin: '\uC2E0\uD55C\uD22C\uC790' };
@@ -15,7 +16,7 @@ const empty = { mini: { USD: null, KRW: null }, shin: { USD: null, KRW: null } }
 type Opening = Record<Account, Record<Currency, number | null>>;
 export type CashSummary = { cashKrw: number; openingCashKrw: number; depositsKrw: number; withdrawalsKrw: number; complete: boolean };
 
-export default function CashLedger({ holdings, trades, fx, onSummaryChange }: { holdings: StockHolding[]; trades: Record<string, Trade[]>; fx?: number; onSummaryChange?: (summary: CashSummary) => void }) {
+export default function CashLedger({ holdings, trades, fx, onSummaryChange, onEntriesChange }: { holdings: StockHolding[]; trades: Record<string, Trade[]>; fx?: number; onSummaryChange?: (summary: CashSummary) => void; onEntriesChange?: (entries: CashEntry[]) => void }) {
   const [opening, setOpening] = useState<Opening>(empty);
   const [entries, setEntries] = useState<Entry[]>([]);
   const [account, setAccount] = useState<Account>('mini');
@@ -25,6 +26,8 @@ export default function CashLedger({ holdings, trades, fx, onSummaryChange }: { 
   const [received, setReceived] = useState('');
   const [date, setDate] = useState(new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Seoul' }));
   const [note, setNote] = useState('');
+  const [stockId, setStockId] = useState('');
+  const [sourceDividendId, setSourceDividendId] = useState('');
   const [editing, setEditing] = useState<string | null>(null);
   const [error, setError] = useState('');
   const [ready, setReady] = useState(false);
@@ -57,12 +60,15 @@ export default function CashLedger({ holdings, trades, fx, onSummaryChange }: { 
     return { cashKrw, openingCashKrw, depositsKrw, withdrawalsKrw, complete };
   }, [opening, entries, holdings, trades, fx, ready]);
   useEffect(() => { onSummaryChange?.(summary); }, [summary, onSummaryChange]);
+  useEffect(() => { if (ready) onEntriesChange?.(entries); }, [entries, ready, onEntriesChange]);
+  const accountHoldings = holdings.filter(h => h.market === 'US' && (h.id.startsWith(account + '_') || h.account === names[account]));
+  const stockName = (id?: string) => holdings.find(h => h.id === id)?.name ?? (id ? '삭제된 종목' : '종목 미지정');
   function submit() {
     const value = Number(amount), target = Number(received);
-    if (!ready || !date || !Number.isFinite(value) || value <= 0 || (kind === 'exchange' && (!Number.isFinite(target) || target <= 0))) return;
-    const item: Entry = { id: editing ?? crypto.randomUUID(), account, kind, currency, amount: value, received: kind === 'exchange' ? target : undefined, date, note };
+    if (!ready || !date || !Number.isFinite(value) || value <= 0 || (kind === 'dividend' && !stockId) || (kind === 'exchange' && (!Number.isFinite(target) || target <= 0))) return;
+    const item: Entry = { id: editing ?? crypto.randomUUID(), account, kind, currency, amount: value, stockId: kind === 'dividend' ? stockId : undefined, sourceDividendId: kind === 'exchange' ? sourceDividendId || undefined : undefined, received: kind === 'exchange' ? target : undefined, date, note };
     save(opening, editing ? entries.map(e => e.id === editing ? item : e) : [...entries, item]);
-    setAmount(''); setReceived(''); setNote(''); setEditing(null);
+    setAmount(''); setReceived(''); setNote(''); setStockId(''); setSourceDividendId(''); setEditing(null);
   }
   return <section className="bg-white rounded-xl border p-4 space-y-4 text-sm">
     <h3 className="font-semibold">{'\uACC4\uC88C\uBCC4 \uC794\uC5EC \uD604\uAE08'}</h3>
@@ -74,10 +80,12 @@ export default function CashLedger({ holdings, trades, fx, onSummaryChange }: { 
       <p className="text-xs text-gray-500">{'\uD604\uAE08 \uD569\uACC4'} {opening[a]?.USD != null && opening[a]?.KRW != null && fx ? money(balance(a,'USD') * fx + balance(a,'KRW')) : '\uC2DC\uC791 \uC794\uACE0\u00B7\uD658\uC728 \uD655\uC778 \uD6C4 \uD45C\uC2DC'}</p>
     </div>)}
     <form onSubmit={e => { e.preventDefault(); submit(); }} className="flex flex-wrap gap-2 items-center">
-      <select aria-label="Account" value={account} onChange={e=>setAccount(e.target.value as Account)} className="border rounded p-2">{accounts.map(a=><option key={a} value={a}>{names[a]}</option>)}</select>
+      <select aria-label="Account" value={account} onChange={e=>{setAccount(e.target.value as Account);setStockId('')}} className="border rounded p-2">{accounts.map(a=><option key={a} value={a}>{names[a]}</option>)}</select>
       <select aria-label="Type" value={kind} onChange={e=>setKind(e.target.value as Kind)} className="border rounded p-2">{Object.entries(labels).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select>
+      {kind === 'dividend' && <select aria-label="배당 지급 종목" value={stockId} required onChange={e => setStockId(e.target.value)} className="border rounded p-2"><option value="">배당 지급 종목 선택</option>{accountHoldings.map(h => <option key={h.id} value={h.id}>{h.name}</option>)}</select>}
       <input aria-label="Date" type="date" value={date} onChange={e=>setDate(e.target.value)} className="border rounded p-2" required />
       <select aria-label="Currency" value={currency} onChange={e=>setCurrency(e.target.value as Currency)} className="border rounded p-2"><option>USD</option><option>KRW</option></select>
+      {kind === 'exchange' && currency === 'USD' && <select aria-label="환전할 배당금 출처" value={sourceDividendId} onChange={e => setSourceDividendId(e.target.value)} className="border rounded p-2"><option value="">배당금 출처 (선택)</option>{entries.filter(e => e.kind === 'dividend' && e.account === account && e.currency === 'USD' && e.date <= date).map(e => <option key={e.id} value={e.id}>{e.date} {stockName(e.stockId)} {money(e.amount, 'USD')}</option>)}</select>}
       <input aria-label="Amount" type="number" min="0.000001" step="any" placeholder="Amount" value={amount} onChange={e=>setAmount(e.target.value)} className="border rounded p-2 w-28" required />
       {kind === 'exchange' && <input aria-label="Received" type="number" min="0.000001" step="any" placeholder={currency === 'USD' ? 'Received KRW' : 'Received USD'} value={received} onChange={e=>setReceived(e.target.value)} className="border rounded p-2 w-36" required />}
       <input aria-label="Memo" placeholder="Memo" value={note} onChange={e=>setNote(e.target.value)} className="border rounded p-2 w-28" />
@@ -85,6 +93,20 @@ export default function CashLedger({ holdings, trades, fx, onSummaryChange }: { 
     </form>
     {kind === 'exchange' && Number(amount) > 0 && Number(received) > 0 && <p>{'\uC801\uC6A9 \uD658\uC728'} {currency === 'USD' ? (Number(received)/Number(amount)).toFixed(2) : (Number(amount)/Number(received)).toFixed(2)} KRW/USD</p>}
     {error && <p role="alert" className="text-red-600">{error}</p>}
-    {[...entries].sort((a,b)=>b.date.localeCompare(a.date)).map(e=><div key={e.id} className="flex flex-wrap gap-2 justify-between border-t pt-2"><span>{e.date} {names[e.account]} {labels[e.kind]} {money(e.amount,e.currency)}{e.received != null && ` \u2192 ${money(e.received,e.currency === 'USD' ? 'KRW' : 'USD')}`} {e.note}</span><div className="flex gap-3"><button type="button" onClick={()=>{setEditing(e.id);setAccount(e.account);setKind(e.kind);setCurrency(e.currency);setAmount(String(e.amount));setReceived(String(e.received ?? ''));setDate(e.date);setNote(e.note ?? '')}}>{'\uC218\uC815'}</button><button type="button" className="text-red-600" onClick={()=>save(opening,entries.filter(x=>x.id!==e.id))}>{'\uC0AD\uC81C'}</button></div></div>)}
+    <p className="text-xs text-gray-500">세후 받은 배당금을 기록하세요. 재투자할 종목 탭에서 ‘매수 기록’ → ‘배당 재투자’를 선택하면 현금에서 매수금이 차감됩니다. 미니스탁은 먼저 USD → KRW 환전을 기록하세요.</p>
+    {[...entries].sort((a,b)=>b.date.localeCompare(a.date)).map(e=><div key={e.id} className="flex flex-wrap gap-2 justify-between border-t pt-2"><span>{e.date} {names[e.account]} {labels[e.kind]}{e.kind === 'dividend' ? ` · ${stockName(e.stockId)}` : ''}{e.sourceDividendId ? ` · ${stockName(entries.find(d => d.id === e.sourceDividendId)?.stockId)} 배당` : ''} {money(e.amount,e.currency)}{e.received != null && ` \u2192 ${money(e.received,e.currency === 'USD' ? 'KRW' : 'USD')} (적용 환율 ${e.currency === 'USD' ? (e.received / e.amount).toFixed(2) : (e.amount / e.received).toFixed(2)})`} {e.note}</span><div className="flex gap-3"><button type="button" onClick={()=>{setEditing(e.id);setAccount(e.account);setKind(e.kind);setStockId(e.stockId ?? '');setSourceDividendId(e.sourceDividendId ?? '');setCurrency(e.currency);setAmount(String(e.amount));setReceived(String(e.received ?? ''));setDate(e.date);setNote(e.note ?? '')}}>{'\uC218\uC815'}</button><button type="button" className="text-red-600" onClick={()=>save(opening,entries.filter(x=>x.id!==e.id))}>{'\uC0AD\uC81C'}</button></div></div>)}
+    {entries.some(e => e.kind === 'dividend') && <div className="border-t pt-3 space-y-2">
+      <h4 className="font-semibold">배당금 사용 내역</h4>
+      {entries.filter(e => e.kind === 'dividend').sort((a,b) => b.date.localeCompare(a.date)).map(dividend => {
+        const conversions = entries.filter(e => e.kind === 'exchange' && e.sourceDividendId === dividend.id);
+        const buys = holdings.flatMap(h => (trades[h.id] ?? []).filter(t => !t.historical && t.type === 'buy' && t.dividendSourceId === dividend.id).map(t => ({ holding: h, trade: t })));
+        return <div key={dividend.id} className="rounded-lg border p-2 text-xs">
+          <div className="font-medium">{dividend.date} {stockName(dividend.stockId)} · 세후 {money(dividend.amount, dividend.currency)}</div>
+          {conversions.map(e => <div key={e.id} className="text-gray-600">환전 {money(e.amount,e.currency)} → {money(e.received ?? 0, e.currency === 'USD' ? 'KRW' : 'USD')} · {e.currency === 'USD' ? ((e.received ?? 0) / e.amount).toFixed(2) : (e.amount / (e.received ?? 1)).toFixed(2)}원/USD</div>)}
+          {buys.map(({holding,trade}) => <div key={trade.id} className="text-gray-600">재투자 {trade.date} {holding.name} {money(trade.amount, holding.currency ?? 'KRW')}</div>)}
+          {!conversions.length && !buys.length && <div className="text-gray-400">연결된 환전·재투자 기록 없음</div>}
+        </div>;
+      })}
+    </div>}
   </section>;
 }

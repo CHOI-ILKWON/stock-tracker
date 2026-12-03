@@ -9,20 +9,22 @@ interface Props {
   currency?: 'KRW' | 'USD';
   maxShares?: number;
   minDate?: string;
+  dividendSources?: { id: string; label: string; date: string }[];
   onSubmit: (trade: Omit<Trade, 'id'>) => void;
   onClose: () => void;
 }
 
-export default function TradeModal({ type, stockName, currency = 'KRW', maxShares, minDate, onSubmit, onClose }: Props) {
+export default function TradeModal({ type, stockName, currency = 'KRW', maxShares, minDate, dividendSources = [], onSubmit, onClose }: Props) {
   const [date, setDate] = useState(new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Seoul' }));
   const [funding, setFunding] = useState<'personal' | 'dividend'>('personal');
+  const [dividendSourceId, setDividendSourceId] = useState('');
   const [price, setPrice] = useState('');
   const [shares, setShares] = useState('');
 
   const numPrice = (parseFloat(price) || 0);
   const numShares = (parseFloat(shares) || 0);
   const amount = numPrice * numShares;
-  const isValid = Number.isFinite(numPrice) && Number.isFinite(numShares) && numPrice > 0 && numShares > 0 && !!date && (!minDate || date >= minDate) && (type !== 'sell' || maxShares == null || numShares <= maxShares);
+  const isValid = Number.isFinite(numPrice) && Number.isFinite(numShares) && numPrice > 0 && numShares > 0 && !!date && (!minDate || date >= minDate) && (type !== 'sell' || maxShares == null || numShares <= maxShares) && (type !== 'buy' || funding !== 'dividend' || dividendSources.some(e => e.id === dividendSourceId && e.date <= date));
 
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
@@ -35,7 +37,7 @@ export default function TradeModal({ type, stockName, currency = 'KRW', maxShare
 
   function handleSubmit() {
     if (!isValid) return;
-    onSubmit({ type, date, price: numPrice, shares: numShares, amount, funding });
+    onSubmit({ type, date, price: numPrice, shares: numShares, amount, funding, dividendSourceId: type === 'buy' && funding === 'dividend' ? dividendSourceId : undefined });
   }
 
   const isBuy = type === 'buy';
@@ -116,6 +118,13 @@ export default function TradeModal({ type, stockName, currency = 'KRW', maxShare
         </div>
 
         {isBuy && <label className="block px-5 pb-4 text-sm">매수 자금 <select value={funding} onChange={e => setFunding(e.target.value as 'personal' | 'dividend')}><option value="personal">본인 투자금</option><option value="dividend">배당금 재투자</option></select></label>}
+        {isBuy && funding === 'dividend' && <label className="block px-5 pb-4 text-sm">사용한 배당금
+          <select aria-label="사용한 배당금" className="block w-full mt-1 border rounded p-2" value={dividendSourceId} onChange={e => setDividendSourceId(e.target.value)}>
+            <option value="">배당 기록 선택</option>
+            {dividendSources.filter(e => e.date <= date).map(e => <option key={e.id} value={e.id}>{e.label}</option>)}
+          </select>
+          {dividendSources.length === 0 && <span className="block text-xs text-gray-500 mt-1">종합 화면에서 배당금을 먼저 기록하세요.</span>}
+        </label>}
         {/* Footer */}
         <div className="flex gap-2 px-5 pb-5">
           <button

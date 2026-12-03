@@ -5,6 +5,7 @@ import { ComputedStock, IndexQuote, Trade } from '@/lib/types';
 import { money } from '@/lib/portfolio';
 import SignalBadge from './SignalBadge';
 import TradeModal from './TradeModal';
+import { CashEntry } from './CashLedger';
 
 function fmtPct(n: number) {
   return (n >= 0 ? '+' : '') + n.toFixed(2) + '%';
@@ -20,6 +21,8 @@ interface Props {
   index: IndexQuote | null;
   loading: boolean;
   trades: Trade[];
+  dividendsReceived: CashEntry[];
+  dividendSources: { id: string; date: string; label: string }[];
   onAddTrade: (trade: Omit<Trade, 'id'>) => void;
   onDeleteTrade: (tradeId: string) => void;
   onDeleteStock: () => void;
@@ -30,6 +33,8 @@ export default function StockTab({
   index,
   loading,
   trades,
+  dividendsReceived,
+  dividendSources,
   onAddTrade,
   onDeleteTrade,
   onDeleteStock,
@@ -52,6 +57,14 @@ export default function StockTab({
 
   return (
     <div className="space-y-4">
+      {stock.market === 'US' && <div className="bg-white rounded-xl p-3 border border-gray-100 text-sm">
+        <div className="font-semibold">받은 배당금 (세후)</div>
+        {dividendsReceived.length ? <>
+          <div className="mt-1 text-gray-700">누적 {new Intl.NumberFormat('ko-KR', { maximumFractionDigits: 4 }).format(dividendsReceived.reduce((n,e) => n + e.amount * (e.currency === 'USD' ? 1 : 0), 0))} USD
+          {dividendsReceived.some(e => e.currency === 'KRW') && ` · ${new Intl.NumberFormat('ko-KR').format(dividendsReceived.filter(e => e.currency === 'KRW').reduce((n,e) => n + e.amount, 0))}원`}</div>
+          <div className="mt-1 text-xs text-gray-500">{dividendsReceived.map(e => `${e.date} ${money(e.amount,e.currency)}`).join(' · ')}</div>
+        </> : <div className="mt-1 text-xs text-gray-500">종합 화면의 계좌별 잔여 현금에서 배당 지급 종목을 선택해 기록하세요.</div>}
+      </div>}
       {stock.quoteIsSnapshot && <p className="text-xs text-amber-700">실시간 조회 대기 또는 실패 · {stock.snapshotDate} 제공 잔고의 가격입니다.</p>}
       {/* Price summary cards */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -412,6 +425,7 @@ export default function StockTab({
       {/* Trade modal */}
       {modal && (
         <TradeModal
+          dividendSources={dividendSources}
           type={modal}
           maxShares={stock.shares}
           minDate={stock.snapshotDate}
