@@ -12,6 +12,7 @@ export default function AddStockModal({ onSubmit, onClose }: Props) {
   const [name, setName] = useState('');
   const [symbol, setSymbol] = useState('');
   const [indexSymbol, setIndexSymbol] = useState<'^KS11' | '^KQ11' | '^GSPC'>('^KS11');
+  const [account, setAccount] = useState<'미니스탁' | '신한투자'>('미니스탁');
 
   const isValid = name.trim().length > 0 && symbol.trim().length > 0;
 
@@ -35,6 +36,7 @@ export default function AddStockModal({ onSubmit, onClose }: Props) {
       indexSymbol,
       market: indexSymbol === '^GSPC' ? 'US' : 'KR',
       currency: indexSymbol === '^GSPC' ? 'USD' : 'KRW',
+      account: indexSymbol === '^GSPC' ? account : undefined,
     });
   }
 
@@ -60,6 +62,13 @@ export default function AddStockModal({ onSubmit, onClose }: Props) {
 
         {/* Body */}
         <div className="px-5 py-4 space-y-3">
+          {indexSymbol === '^GSPC' && <label className="block text-xs text-gray-500">
+            계좌
+            <select value={account} onChange={e => setAccount(e.target.value as '미니스탁' | '신한투자')} className="mt-1 w-full border border-gray-200 rounded-lg px-3 py-2 text-sm text-gray-900">
+              <option value="미니스탁">미니스탁</option>
+              <option value="신한투자">신한투자</option>
+            </select>
+          </label>}
           <div>
             <label className="block text-xs text-gray-500 mb-1">종목명</label>
             <input
