@@ -18,7 +18,7 @@ import importedTrades from '@/lib/imported-trades.json';
 import OverviewTab from './OverviewTab';
 import StockTab from './StockTab';
 import AddStockModal from './AddStockModal';
-import CashLedger from './CashLedger';
+import CashLedger, { CashSummary } from './CashLedger';
 
 const EMPTY_TECH: Technicals = {
   ma20: null, ma60: null, rsi14: null, ma20Yesterday: null, recentCloses: [],
@@ -37,6 +37,7 @@ export default function StockTracker() {
   const [technicalsData, setTechnicalsData] = useState<Record<string, Technicals>>({});
   const [highPrices, setHighPrices] = useState<Record<string, number>>({});
   const [trades, setTrades] = useState<Record<string, Trade[]>>({});
+  const [cashSummary, setCashSummary] = useState<CashSummary | null>(null);
 
   // Refs for stale-closure-safe access inside fetchData
   const highPricesRef = useRef<Record<string, number>>({});
@@ -251,7 +252,7 @@ export default function StockTracker() {
 
       // Derive position from trade history if available; else use hardcoded defaults
       const holdingTrades = trades[holding.id] ?? [];
-      const { shares, avgPrice, totalCost, costKrw, reinvestedCost } = position(holding, holdingTrades);
+      const { shares, avgPrice, totalCost, costKrw, reinvestedCost, reinvestedCostKrw } = position(holding, holdingTrades);
 
       const evalAmount = q.price * shares;
       const profit = evalAmount - totalCost;
@@ -263,6 +264,7 @@ export default function StockTracker() {
         avgPrice,
         totalCost,
         reinvestedCost,
+        reinvestedCostKrw,
         costKrw,
         quoteIsSnapshot: !live,
         annualDividend: dividends[holding.symbol]?.annualPerShare == null ? undefined : dividends[holding.symbol].annualPerShare * shares * scale,
@@ -335,10 +337,12 @@ export default function StockTracker() {
         <div className="space-y-4"><OverviewTab
           fx={priceData['KRW=X']}
           stocks={computedStocks}
+          openingHoldings={holdings}
+          cashSummary={cashSummary}
           indices={indices}
           loading={loading}
           onAddStock={() => setShowAddModal(true)}
-        /><CashLedger holdings={holdings} trades={trades} fx={priceData['KRW=X']?.price ?? undefined} /></div>
+        /><CashLedger holdings={holdings} trades={trades} fx={priceData['KRW=X']?.price ?? undefined} onSummaryChange={setCashSummary} /></div>
       ) : (
         <StockTab key={holdings[activeTab - 1]?.id}
           stock={computedStocks[activeTab - 1]}
