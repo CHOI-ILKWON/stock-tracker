@@ -2,11 +2,7 @@
 
 import { ComputedStock, IndexQuote, QuoteResult } from '@/lib/types';
 import { money } from '@/lib/portfolio';
-import SignalBadge from './SignalBadge';
 
-function fmtKRW(n: number) {
-  return new Intl.NumberFormat('ko-KR').format(Math.round(Math.abs(n))) + '원';
-}
 function fmtPct(n: number) {
   return (n >= 0 ? '+' : '') + n.toFixed(2) + '%';
 }
@@ -51,11 +47,14 @@ export default function OverviewTab({ stocks: originalStocks, indices, loading, 
   return (
     <div className="space-y-4">
       <p className="text-xs text-gray-500">USD/KRW {fx?.price ? money(fx.price) : '조회 불가'} · {fx?.marketTime ? new Date(fx.marketTime * 1000).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul' }) + ' KST' : '2026-12-03 잔고에서 역산한 참고 환율'}</p>
-      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 sm:gap-3">
-        {cards.map(card => <div key={card.label} className="min-w-0 bg-white rounded-xl p-4 border border-gray-100 shadow-sm">
+      <div className="grid grid-cols-2 gap-2 sm:gap-3">
+        {cards.map(card => <div key={card.label} className="min-w-0 bg-white rounded-xl p-3 border border-gray-100 shadow-sm">
           <div className="text-xs text-gray-400 mb-1">{card.label}</div>
-          <div className={`font-bold tabular-nums whitespace-nowrap text-[clamp(20px,6vw,30px)] tracking-tight ${card.color}`}>{hasData ? card.value : '-'}</div>
-          <div className="mt-1 text-xs text-gray-500 tabular-nums whitespace-nowrap">(한) {hasData ? card.krValue : '-'} + (미) {hasData ? card.usValue : '-'}</div>
+          <div className={`font-bold tabular-nums whitespace-nowrap text-[clamp(15px,3.8vw,24px)] tracking-tight ${card.color}`}>{hasData ? card.value : '-'}</div>
+          <div className="mt-1 text-[11px] leading-4 text-gray-500 tabular-nums whitespace-nowrap">
+            <div>(한) {hasData ? card.krValue : '-'}</div>
+            <div>(미) {hasData ? card.usValue : '-'}</div>
+          </div>
         </div>)}
       </div>
       <div className="grid grid-cols-2 gap-2 sm:gap-3">
@@ -102,88 +101,31 @@ export default function OverviewTab({ stocks: originalStocks, indices, loading, 
             <div className="text-xs text-gray-300 mt-1">위 버튼으로 종목을 추가하세요</div>
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="bg-gray-50">
-                  {['종목', '현재가', '수익', '수익률', '고점대비', '신호'].map((h, i) => (
-                    <th
-                      key={h}
-                      className={`px-3 py-2.5 text-xs font-medium text-gray-500 ${
-                        i === 0 ? 'text-left' : i === 5 ? 'text-center' : 'text-right'
-                      }`}
-                    >
-                      {h}
-                    </th>
+          <div>
+            {stocks.map((stock, i) => stock ? (
+              <div key={stock.id} className="border-t border-gray-100 px-4 py-4">
+                <div className="mb-3 text-sm font-semibold text-gray-900">{stock.name}</div>
+                <div className="grid grid-cols-2 gap-x-3 gap-y-3 sm:grid-cols-4">
+                  {[
+                    { label: '평가금', value: fmt(stock.evalAmount), color: 'text-gray-900' },
+                    { label: '수익금', value: stock.totalCost > 0 ? fmt(stock.profit) : '-', color: profitColor(stock.profit) },
+                    { label: '수익률', value: stock.totalCost > 0 ? fmtPct(stock.profit / stock.totalCost * 100) : '-', color: profitColor(stock.profit) },
+                    { label: '투자금', value: fmt(stock.totalCost), color: 'text-gray-900' },
+                  ].map(metric => (
+                    <div key={metric.label} className="min-w-0">
+                      <div className="text-xs text-gray-400">{metric.label}</div>
+                      <div className={`mt-0.5 text-[clamp(14px,3.5vw,18px)] font-semibold tabular-nums whitespace-nowrap tracking-tight ${metric.color}`}>
+                        {metric.value}
+                      </div>
+                    </div>
                   ))}
-                </tr>
-              </thead>
-              <tbody>
-                {stocks.map((stock, i) =>
-                  stock ? (
-                    <tr
-                      key={stock.id}
-                      className="border-t border-gray-50 hover:bg-gray-50/50"
-                    >
-                      <td className="px-3 py-2.5 font-medium text-gray-900 whitespace-nowrap">
-                        {stock.name}
-                      </td>
-                      <td className="px-3 py-2.5 text-right text-gray-700 tabular-nums">
-                        {stock.currentPrice > 0
-                          ? money(stock.currentPrice, stock.currency)
-                          : '-'}
-                      </td>
-                      <td
-                        className={`px-3 py-2.5 text-right tabular-nums ${
-                          stock.totalCost > 0 ? profitColor(stock.profit) : 'text-gray-400'
-                        }`}
-                      >
-                        {stock.totalCost > 0
-                          ? money(stock.profit)
-                          : '—'}
-                      </td>
-                      <td
-                        className={`px-3 py-2.5 text-right tabular-nums ${
-                          stock.totalCost > 0 ? profitColor(stock.profitRate) : 'text-gray-400'
-                        }`}
-                      >
-                        {stock.totalCost > 0 ? fmtPct(stock.profit / stock.totalCost * 100) : '—'}
-                      </td>
-                      <td
-                        className={`px-3 py-2.5 text-right tabular-nums ${profitColor(
-                          stock.fromHighPercent
-                        )}`}
-                      >
-                        {fmtPct(stock.fromHighPercent)}
-                      </td>
-                      <td className="px-3 py-2.5 text-center">
-                        <div className="flex flex-wrap gap-1 justify-center">
-                          {stock.buySignals.map((s) => (
-                            <SignalBadge key={s} signal={s} />
-                          ))}
-                          {stock.sellSignals.map((s) => (
-                            <SignalBadge key={s} signal={s} />
-                          ))}
-                          {stock.buySignals.length === 0 &&
-                            stock.sellSignals.length === 0 && (
-                              <span className="text-xs text-gray-300">—</span>
-                            )}
-                        </div>
-                      </td>
-                    </tr>
-                  ) : (
-                    <tr key={i} className="border-t border-gray-50">
-                      <td
-                        colSpan={6}
-                        className="px-3 py-2.5 text-center text-gray-400 text-xs"
-                      >
-                        {loading ? '로딩 중...' : '데이터 없음'}
-                      </td>
-                    </tr>
-                  )
-                )}
-              </tbody>
-            </table>
+                </div>
+              </div>
+            ) : (
+              <div key={i} className="border-t border-gray-100 px-4 py-4 text-center text-xs text-gray-400">
+                {loading ? '로딩 중...' : '시세 조회 불가'}
+              </div>
+            ))}
           </div>
         )}
       </div>
