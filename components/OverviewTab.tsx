@@ -32,49 +32,39 @@ export default function OverviewTab({ stocks: originalStocks, indices, loading, 
   const totalProfit = totalEval - totalCost;
   const totalProfitRate = totalCost > 0 ? (totalProfit / totalCost) * 100 : 0;
   const hasData = valid.length > 0 && valid.length === stocks.length;
+  const us = valid.filter(s => s.market === 'US');
+  const kr = valid.filter(s => s.market !== 'US');
+  const sum = (items: ComputedStock[], field: 'evalAmount' | 'totalCost') => items.reduce((n, s) => n + s[field], 0);
+  const usEval = sum(us, 'evalAmount'), usCost = sum(us, 'totalCost');
+  const krEval = sum(kr, 'evalAmount'), krCost = sum(kr, 'totalCost');
+  const annualDividend = originalStocks.every(s => s?.annualDividend != null) && hasData
+    ? originalStocks.reduce((n,s) => n + (s?.annualDividend ?? 0) * (s?.currency === 'USD' ? fx?.price ?? 0 : 1),0) : null;
+  const fmt = (n: number) => new Intl.NumberFormat('ko-KR', { maximumFractionDigits: 0 }).format(Math.round(n));
+  const cards = [
+    { label: '총 투자금액', value: fmt(totalCost), usValue: fmt(usCost), krValue: fmt(krCost), color: 'text-gray-900' },
+    { label: '총 평가금액', value: fmt(totalEval), usValue: fmt(usEval), krValue: fmt(krEval), color: 'text-gray-900' },
+    { label: '총 수익', value: fmt(totalProfit), usValue: fmt(usEval-usCost), krValue: fmt(krEval-krCost), color: profitColor(totalProfit) },
+    { label: '총 수익률', value: fmtPct(totalProfitRate), usValue: fmtPct(usCost ? (usEval-usCost)/usCost*100 : 0), krValue: fmtPct(krCost ? (krEval-krCost)/krCost*100 : 0), color: profitColor(totalProfitRate) },
+  ];
+
 
   return (
     <div className="space-y-4">
       <p className="text-xs text-gray-500">USD/KRW {fx?.price ? money(fx.price) : '조회 불가'} · {fx?.marketTime ? new Date(fx.marketTime * 1000).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul' }) + ' KST' : '2026-12-03 잔고에서 역산한 참고 환율'}</p>
-      <section className="bg-white border rounded-xl p-4 text-sm space-y-2">
-        {(['US', 'KR'] as const).map(market => {
-          const group = valid.filter(s => (s.market ?? 'KR') === market);
-          const value = group.reduce((sum,s) => sum + s.evalAmount,0);
-          const cost = group.reduce((sum,s) => sum + s.totalCost,0);
-          return <p key={market}>{market === 'US' ? '미국' : '한국'} · 평가 {hasData ? money(value) : '—'} · 손익 {hasData ? money(value-cost) : '—'} · 수익률 {hasData ? fmtPct(cost ? (value-cost)/cost*100 : 0) : '—'}</p>;
-        })}
-        <p>보유 매수금액 {hasData ? money(totalCost) : '조회 불가'}</p>
-        <p className="text-xs text-gray-500">신투 시작 원화 원가 합계는 제공 잔고 5,728,056원입니다. 종목별 원화 원가는 달러 원가 비중으로 배분했습니다. 추가 거래는 입력 당시 환율을 적용합니다.</p>
-      </section>
-      {/* Summary cards */}
-      <div className="grid grid-cols-3 gap-3">
-        {[
-          { label: '총 평가금액', value: hasData ? fmtKRW(totalEval) : '-', color: 'text-gray-900' },
-          {
-            label: '총 수익',
-            value: hasData ? money(totalProfit) : '-',
-            color: hasData ? profitColor(totalProfit) : 'text-gray-900',
-          },
-          {
-            label: '총 수익률',
-            value: hasData ? fmtPct(totalProfitRate) : '-',
-            color: hasData ? profitColor(totalProfitRate) : 'text-gray-900',
-          },
-        ].map(({ label, value, color }) => (
-          <div key={label} className="bg-white rounded-xl p-3 border border-gray-100 shadow-sm">
-            <div className="text-xs text-gray-400 mb-1">{label}</div>
-            <div className={`text-sm font-bold ${color} leading-tight`}>{value}</div>
-          </div>
-        ))}
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 sm:gap-3">
+        {cards.map(card => <div key={card.label} className="min-w-0 bg-white rounded-xl p-4 border border-gray-100 shadow-sm">
+          <div className="text-xs text-gray-400 mb-1">{card.label}</div>
+          <div className={`font-bold tabular-nums whitespace-nowrap text-[clamp(20px,6vw,30px)] tracking-tight ${card.color}`}>{hasData ? card.value : '-'}</div>
+          <div className="mt-1 text-xs text-gray-500 tabular-nums whitespace-nowrap">(한) {hasData ? card.krValue : '-'} + (미) {hasData ? card.usValue : '-'}</div>
+        </div>)}
       </div>
-
-      <section className="bg-white rounded-xl border p-4 text-sm space-y-2">
-        <p>확인된 배당 재투자 매수액 {hasData ? money(originalStocks.reduce((sum,s) => sum + (s?.reinvestedCost ?? 0) * (s?.currency === 'USD' ? fx?.price ?? 0 : 1),0)) : '—'}</p>
-        <p className="text-xs text-gray-500">시작 잔고의 본인 투자금은 미확정입니다. 앞으로 입력하는 매수는 선택한 자금 출처로 기록됩니다.</p>
-        <p>연간 예상 배당 {originalStocks.every(s => s?.annualDividend != null) && hasData ? money(originalStocks.reduce((sum,s) => sum + (s?.annualDividend ?? 0) * (s?.currency === 'USD' ? fx?.price ?? 0 : 1),0)) : '조회 불가'}</p>
-        <p>월평균 예상 배당 {originalStocks.every(s => s?.annualDividend != null) && hasData ? money(originalStocks.reduce((sum,s) => sum + (s?.annualDividend ?? 0) * (s?.currency === 'USD' ? fx?.price ?? 0 : 1),0)/12) : '조회 불가'}</p>
-        <p className="text-xs text-gray-500">최근 12개월 배당 기준 세전 추정입니다. 실제 지급월별 예상액은 배당 일정 확인이 필요합니다.</p>
-      </section>
+      <div className="grid grid-cols-2 gap-2 sm:gap-3">
+        {[{label:'연간 예상 배당액',value:annualDividend},{label:'월평균 예상 배당액',value:annualDividend == null ? null : annualDividend/12}].map(item =>
+          <div key={item.label} className="min-w-0 bg-white rounded-xl p-3 border border-gray-100 shadow-sm">
+            <div className="text-xs text-gray-400 mb-1 whitespace-nowrap">{item.label}</div>
+            <div className="font-bold tabular-nums whitespace-nowrap text-[clamp(16px,4vw,22px)] tracking-tight">{item.value == null ? '-' : fmt(item.value)}</div>
+          </div>)}
+      </div>
       {/* Index cards */}
       <div className="grid grid-cols-2 gap-3">
         {indices.map((idx) => (
