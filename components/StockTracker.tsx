@@ -18,6 +18,7 @@ import importedTrades from '@/lib/imported-trades.json';
 import OverviewTab from './OverviewTab';
 import StockTab from './StockTab';
 import AddStockModal from './AddStockModal';
+import CashLedger from './CashLedger';
 
 const EMPTY_TECH: Technicals = {
   ma20: null, ma60: null, rsi14: null, ma20Yesterday: null, recentCloses: [],
@@ -329,13 +330,13 @@ export default function StockTracker() {
 
       {/* Tab content */}
       {activeTab === 0 ? (
-        <OverviewTab
+        <div className="space-y-4"><OverviewTab
           fx={priceData['KRW=X']}
           stocks={computedStocks}
           indices={indices}
           loading={loading}
           onAddStock={() => setShowAddModal(true)}
-        />
+        /><CashLedger holdings={holdings} trades={trades} fx={priceData['KRW=X']?.price ?? undefined} /></div>
       ) : (
         <StockTab key={holdings[activeTab - 1]?.id}
           stock={computedStocks[activeTab - 1]}
