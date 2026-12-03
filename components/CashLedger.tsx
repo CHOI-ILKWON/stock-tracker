@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { StockHolding, Trade } from '@/lib/types';
 import { money } from '@/lib/portfolio';
 
@@ -13,8 +13,9 @@ const names: Record<Account, string> = { mini: '\uBBF8\uB2C8\uC2A4\uD0C1', shin:
 const labels: Record<Kind, string> = { dividend: '\uBC30\uB2F9\uAE08', deposit: '\uB0B4 \uB3C8 \uC785\uAE08', withdraw: '\uCD9C\uAE08', exchange: '\uD658\uC804' };
 const empty = { mini: { USD: null, KRW: null }, shin: { USD: null, KRW: null } };
 type Opening = Record<Account, Record<Currency, number | null>>;
+export type CashSummary = { cashKrw: number; openingCashKrw: number; depositsKrw: number; withdrawalsKrw: number; complete: boolean };
 
-export default function CashLedger({ holdings, trades, fx }: { holdings: StockHolding[]; trades: Record<string, Trade[]>; fx?: number }) {
+export default function CashLedger({ holdings, trades, fx, onSummaryChange }: { holdings: StockHolding[]; trades: Record<string, Trade[]>; fx?: number; onSummaryChange?: (summary: CashSummary) => void }) {
   const [opening, setOpening] = useState<Opening>(empty);
   const [entries, setEntries] = useState<Entry[]>([]);
   const [account, setAccount] = useState<Account>('mini');
@@ -38,11 +39,24 @@ export default function CashLedger({ holdings, trades, fx }: { holdings: StockHo
       if (e.kind === 'exchange') value += e.currency === c ? -e.amount : e.received ?? 0;
       else if (e.currency === c) value += (e.kind === 'withdraw' ? -1 : 1) * e.amount;
     }
-    for (const h of holdings.filter(h => h.id.startsWith(a + '_')))
+    for (const h of holdings.filter(h => h.market === 'US' && (h.id.startsWith(a + '_') || h.account === names[a])))
       for (const t of trades[h.id] ?? []) if (!t.historical && h.currency === c)
         value += t.type === 'sell' ? t.amount : -t.amount;
     return value;
   }
+  const summary = useMemo<CashSummary>(() => {
+    const krw = (value: number, currency: Currency) => currency === 'USD' ? value * (fx ?? 0) : value;
+    const complete = ready && !!fx && accounts.every(a =>
+      opening[a]?.USD != null && opening[a]?.KRW != null &&
+      balance(a, 'USD') >= -0.00001 && balance(a, 'KRW') >= -0.01
+    );
+    const openingCashKrw = accounts.reduce((n, a) => n + krw(Number(opening[a]?.USD) || 0, 'USD') + (Number(opening[a]?.KRW) || 0), 0);
+    const depositsKrw = entries.filter(e => e.kind === 'deposit').reduce((n, e) => n + krw(e.amount, e.currency), 0);
+    const withdrawalsKrw = entries.filter(e => e.kind === 'withdraw').reduce((n, e) => n + krw(e.amount, e.currency), 0);
+    const cashKrw = accounts.reduce((n, a) => n + krw(balance(a, 'USD'), 'USD') + balance(a, 'KRW'), 0);
+    return { cashKrw, openingCashKrw, depositsKrw, withdrawalsKrw, complete };
+  }, [opening, entries, holdings, trades, fx, ready]);
+  useEffect(() => { onSummaryChange?.(summary); }, [summary, onSummaryChange]);
   function submit() {
     const value = Number(amount), target = Number(received);
     if (!ready || !date || !Number.isFinite(value) || value <= 0 || (kind === 'exchange' && (!Number.isFinite(target) || target <= 0))) return;
