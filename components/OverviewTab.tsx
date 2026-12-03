@@ -103,34 +103,39 @@ export default function OverviewTab({ stocks: originalStocks, indices, loading, 
             <div className="text-xs text-gray-300 mt-1">위 버튼으로 종목을 추가하세요</div>
           </div>
         ) : (
-          <div>
-            {stocks.map((stock, i) => stock ? (
-              <div key={stock.id} className="border-t border-gray-100 px-4 py-4">
-                <div className="mb-3 text-sm font-semibold text-gray-900">{stock.name}</div>
-                <div className="grid grid-cols-2 gap-x-3 gap-y-3 sm:grid-cols-4">
-                  {[
-                    { label: '평가금', value: fmt(stock.evalAmount), color: 'text-gray-900' },
-                    { label: '수익금', value: stock.totalCost > 0 ? fmt(stock.profit) : '-', color: profitColor(stock.profit) },
-                    { label: '수익률', value: stock.totalCost > 0 ? fmtPct(stock.profit / stock.totalCost * 100) : '-', color: profitColor(stock.profit) },
-                    { label: '투자금', value: fmt(stock.totalCost), color: 'text-gray-900' },
-                    { label: '주수', value: new Intl.NumberFormat('ko-KR', { maximumFractionDigits: 5 }).format(stock.shares), color: 'text-gray-900' },
-                    { label: '주당 배당(연)', value: stock.annualDividend == null || stock.shares <= 0 ? '-' : stock.currency === 'USD' ? `$${fmtDividend(stock.annualDividend / stock.shares, 'USD')}` : `${fmtDividend(stock.annualDividend / stock.shares, 'KRW')}원`, color: 'text-gray-900' },
-                    { label: '월평균 배당(원)', value: stock.monthlyDividend == null ? '-' : fmt(stock.monthlyDividend * (stock.currency === 'USD' ? fx?.price ?? 0 : 1)), color: 'text-gray-900' },
-                  ].map(metric => (
-                    <div key={metric.label} className="min-w-0">
-                      <div className="text-xs text-gray-400">{metric.label}</div>
-                      <div className={`mt-0.5 text-[clamp(14px,3.5vw,18px)] font-semibold tabular-nums whitespace-nowrap tracking-tight ${metric.color}`}>
-                        {metric.value}
-                      </div>
-                    </div>
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[900px] text-sm whitespace-nowrap">
+              <thead className="bg-gray-50 text-xs text-gray-500">
+                <tr>
+                  <th className="sticky left-0 z-10 bg-gray-50 px-3 py-3 text-left font-medium">종목</th>
+                  {['평가금', '수익금', '수익률', '투자금', '주수', '주당 배당(연)', '월평균 배당(원)'].map(label => (
+                    <th key={label} className="px-3 py-3 text-right font-medium">{label}</th>
                   ))}
-                </div>
-              </div>
-            ) : (
-              <div key={i} className="border-t border-gray-100 px-4 py-4 text-center text-xs text-gray-400">
-                {loading ? '로딩 중...' : '시세 조회 불가'}
-              </div>
-            ))}
+                </tr>
+              </thead>
+              <tbody>
+                {stocks.map((stock, i) => stock ? (
+                  <tr key={stock.id} className="border-t border-gray-100">
+                    <td className="sticky left-0 z-10 max-w-[140px] truncate bg-white px-3 py-3 font-medium text-gray-900" title={stock.name}>{stock.name}</td>
+                    <td className="px-3 py-3 text-right tabular-nums">{fmt(stock.evalAmount)}</td>
+                    <td className={`px-3 py-3 text-right tabular-nums ${profitColor(stock.profit)}`}>{stock.totalCost > 0 ? fmt(stock.profit) : '-'}</td>
+                    <td className={`px-3 py-3 text-right tabular-nums ${profitColor(stock.profit)}`}>{stock.totalCost > 0 ? fmtPct(stock.profit / stock.totalCost * 100) : '-'}</td>
+                    <td className="px-3 py-3 text-right tabular-nums">{fmt(stock.totalCost)}</td>
+                    <td className="px-3 py-3 text-right tabular-nums">{new Intl.NumberFormat('ko-KR', { maximumFractionDigits: 5 }).format(stock.shares)}</td>
+                    <td className="px-3 py-3 text-right tabular-nums">
+                      {stock.annualDividend == null || stock.shares <= 0 ? '-' : stock.currency === 'USD'
+                        ? `$${fmtDividend(stock.annualDividend / stock.shares, 'USD')}`
+                        : `${fmtDividend(stock.annualDividend / stock.shares, 'KRW')}원`}
+                    </td>
+                    <td className="px-3 py-3 text-right tabular-nums">{stock.monthlyDividend == null ? '-' : fmt(stock.monthlyDividend * (stock.currency === 'USD' ? fx?.price ?? 0 : 1))}</td>
+                  </tr>
+                ) : (
+                  <tr key={i} className="border-t border-gray-100">
+                    <td colSpan={8} className="px-3 py-3 text-center text-xs text-gray-400">{loading ? '로딩 중...' : '시세 조회 불가'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
         )}
       </div>
