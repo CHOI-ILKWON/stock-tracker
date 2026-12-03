@@ -114,8 +114,8 @@ export default function OverviewTab({ stocks: originalStocks, indices, loading, 
                     { label: '수익률', value: stock.totalCost > 0 ? fmtPct(stock.profit / stock.totalCost * 100) : '-', color: profitColor(stock.profit) },
                     { label: '투자금', value: fmt(stock.totalCost), color: 'text-gray-900' },
                     { label: '주수', value: new Intl.NumberFormat('ko-KR', { maximumFractionDigits: 5 }).format(stock.shares), color: 'text-gray-900' },
-                    { label: '주당 배당(연)', value: stock.annualDividend == null || stock.shares <= 0 ? '-' : `${fmtDividend(stock.annualDividend / stock.shares, stock.currency ?? 'KRW')} ${stock.currency ?? 'KRW'}`, color: 'text-gray-900' },
-                    { label: '월평균 배당', value: stock.monthlyDividend == null ? '-' : fmt(stock.monthlyDividend * (stock.currency === 'USD' ? fx?.price ?? 0 : 1)), color: 'text-gray-900' },
+                    { label: '주당 배당(연)', value: stock.annualDividend == null || stock.shares <= 0 ? '-' : stock.currency === 'USD' ? `$${fmtDividend(stock.annualDividend / stock.shares, 'USD')}` : `${fmtDividend(stock.annualDividend / stock.shares, 'KRW')}원`, color: 'text-gray-900' },
+                    { label: '월평균 배당(원)', value: stock.monthlyDividend == null ? '-' : fmt(stock.monthlyDividend * (stock.currency === 'USD' ? fx?.price ?? 0 : 1)), color: 'text-gray-900' },
                   ].map(metric => (
                     <div key={metric.label} className="min-w-0">
                       <div className="text-xs text-gray-400">{metric.label}</div>
