@@ -14,6 +14,7 @@ export interface StockHolding {
   snapshotPrice?: number;
   quoteIsSnapshot?: boolean;
   reinvestedCost?: number;
+  reinvestedCostKrw?: number;
   fundingComplete?: boolean;
 }
 
