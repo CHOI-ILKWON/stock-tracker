@@ -108,7 +108,7 @@ export default function OverviewTab({ stocks: originalStocks, indices, loading, 
               <thead className="bg-gray-50 text-xs text-gray-500">
                 <tr>
                   <th className="sticky left-0 z-10 bg-gray-50 px-3 py-3 text-left font-medium">종목</th>
-                  {['평가금', '수익금', '수익률', '투자금', '주수', '주당 배당(연)', '월평균 배당(원)'].map(label => (
+                  {['평가금', '수익금', '수익률', '투자금', '주수', '주당 배당', '월평균 배당(원)'].map(label => (
                     <th key={label} className="px-3 py-3 text-right font-medium">{label}</th>
                   ))}
                 </tr>
@@ -123,9 +123,9 @@ export default function OverviewTab({ stocks: originalStocks, indices, loading, 
                     <td className="px-3 py-3 text-right tabular-nums">{fmt(stock.totalCost)}</td>
                     <td className="px-3 py-3 text-right tabular-nums">{new Intl.NumberFormat('ko-KR', { maximumFractionDigits: 5 }).format(stock.shares)}</td>
                     <td className="px-3 py-3 text-right tabular-nums">
-                      {stock.annualDividend == null || stock.shares <= 0 ? '-' : stock.currency === 'USD'
-                        ? `$${fmtDividend(stock.annualDividend / stock.shares, 'USD')}`
-                        : `${fmtDividend(stock.annualDividend / stock.shares, 'KRW')}원`}
+                      {stock.payoutPerShare == null ? '-' : stock.currency === 'USD'
+                        ? `$${fmtDividend(stock.payoutPerShare, 'USD')}(${stock.dividendPeriod ?? '최근 지급'})`
+                        : `${fmtDividend(stock.payoutPerShare, 'KRW')}원(${stock.dividendPeriod ?? '최근 지급'})`}
                     </td>
                     <td className="px-3 py-3 text-right tabular-nums">{stock.monthlyDividend == null ? '-' : fmt(stock.monthlyDividend * (stock.currency === 'USD' ? fx?.price ?? 0 : 1))}</td>
                   </tr>
