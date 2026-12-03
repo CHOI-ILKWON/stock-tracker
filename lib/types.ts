@@ -55,6 +55,8 @@ export interface ComputedStock extends StockHolding {
   sellSignals: SellSignal[];
   annualDividend?: number;
   monthlyDividend?: number;
+  payoutPerShare?: number;
+  dividendPeriod?: string;
 }
 
 export interface IndexQuote {
