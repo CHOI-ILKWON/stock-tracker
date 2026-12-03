@@ -36,6 +36,8 @@ export default function OverviewTab({ stocks: originalStocks, indices, loading, 
   const annualDividend = originalStocks.every(s => s?.annualDividend != null) && hasData
     ? originalStocks.reduce((n,s) => n + (s?.annualDividend ?? 0) * (s?.currency === 'USD' ? fx?.price ?? 0 : 1),0) : null;
   const fmt = (n: number) => new Intl.NumberFormat('ko-KR', { maximumFractionDigits: 0 }).format(Math.round(n));
+  const fmtDividend = (n: number, currency: string) =>
+    new Intl.NumberFormat('ko-KR', { maximumFractionDigits: currency === 'USD' ? 4 : 0 }).format(n);
   const cards = [
     { label: '총 투자금액', value: fmt(totalCost), usValue: fmt(usCost), krValue: fmt(krCost), color: 'text-gray-900' },
     { label: '총 평가금액', value: fmt(totalEval), usValue: fmt(usEval), krValue: fmt(krEval), color: 'text-gray-900' },
@@ -111,6 +113,9 @@ export default function OverviewTab({ stocks: originalStocks, indices, loading, 
                     { label: '수익금', value: stock.totalCost > 0 ? fmt(stock.profit) : '-', color: profitColor(stock.profit) },
                     { label: '수익률', value: stock.totalCost > 0 ? fmtPct(stock.profit / stock.totalCost * 100) : '-', color: profitColor(stock.profit) },
                     { label: '투자금', value: fmt(stock.totalCost), color: 'text-gray-900' },
+                    { label: '주수', value: new Intl.NumberFormat('ko-KR', { maximumFractionDigits: 5 }).format(stock.shares), color: 'text-gray-900' },
+                    { label: '주당 배당(연)', value: stock.annualDividend == null || stock.shares <= 0 ? '-' : `${fmtDividend(stock.annualDividend / stock.shares, stock.currency ?? 'KRW')} ${stock.currency ?? 'KRW'}`, color: 'text-gray-900' },
+                    { label: '월평균 배당', value: stock.monthlyDividend == null ? '-' : fmt(stock.monthlyDividend * (stock.currency === 'USD' ? fx?.price ?? 0 : 1)), color: 'text-gray-900' },
                   ].map(metric => (
                     <div key={metric.label} className="min-w-0">
                       <div className="text-xs text-gray-400">{metric.label}</div>
