@@ -38,6 +38,17 @@ export default function StockTracker() {
   const [highPrices, setHighPrices] = useState<Record<string, number>>({});
   const [trades, setTrades] = useState<Record<string, Trade[]>>({});
   const [cashSummary, setCashSummary] = useState<CashSummary | null>(null);
+  const [personalBasis, setPersonalBasis] = useState<Record<string, number | null>>({ mini: null, shin: null });
+  useEffect(() => {
+    try { setPersonalBasis({ mini: null, shin: null, ...JSON.parse(localStorage.getItem('usPersonalBasisV1') ?? '{}') }); } catch {}
+  }, []);
+  const updatePersonalBasis = useCallback((account: string, amount: number | null) => {
+    setPersonalBasis(previous => {
+      const next = { ...previous, [account]: amount };
+      localStorage.setItem('usPersonalBasisV1', JSON.stringify(next));
+      return next;
+    });
+  }, []);
 
   // Refs for stale-closure-safe access inside fetchData
   const highPricesRef = useRef<Record<string, number>>({});
@@ -339,6 +350,9 @@ export default function StockTracker() {
           stocks={computedStocks}
           openingHoldings={holdings}
           cashSummary={cashSummary}
+          personalBasis={personalBasis}
+          onPersonalBasisChange={updatePersonalBasis}
+          trades={trades}
           indices={indices}
           loading={loading}
           onAddStock={() => setShowAddModal(true)}

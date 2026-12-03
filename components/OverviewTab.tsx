@@ -1,6 +1,6 @@
 'use client';
 
-import { ComputedStock, IndexQuote, QuoteResult, StockHolding } from '@/lib/types';
+import { ComputedStock, IndexQuote, QuoteResult, StockHolding, Trade } from '@/lib/types';
 import { money } from '@/lib/portfolio';
 import { CashSummary } from './CashLedger';
 
@@ -18,12 +18,15 @@ interface Props {
   stocks: (ComputedStock | null)[];
   openingHoldings: StockHolding[];
   cashSummary: CashSummary | null;
+  personalBasis: Record<string, number | null>;
+  onPersonalBasisChange: (account: string, amount: number | null) => void;
+  trades: Record<string, Trade[]>;
   indices: IndexQuote[];
   loading: boolean;
   onAddStock: () => void;
 }
 
-export default function OverviewTab({ stocks: originalStocks, openingHoldings, cashSummary, indices, loading, onAddStock, fx }: Props) {
+export default function OverviewTab({ stocks: originalStocks, openingHoldings, personalBasis, onPersonalBasisChange, trades, indices, loading, onAddStock, fx }: Props) {
   const stocks = originalStocks.map(s => s && s.currency === 'USD' ? fx?.price ? { ...s, evalAmount: s.evalAmount * fx.price, totalCost: s.costKrw ?? s.totalCost * fx.price, profit: s.evalAmount * fx.price - (s.costKrw ?? s.totalCost * fx.price) } : null : s);
   const valid = stocks.filter((s): s is ComputedStock => s !== null);
   const totalEval = valid.reduce((sum, s) => sum + s.evalAmount, 0);
@@ -36,21 +39,30 @@ export default function OverviewTab({ stocks: originalStocks, openingHoldings, c
   const sum = (items: ComputedStock[], field: 'evalAmount' | 'totalCost') => items.reduce((n, s) => n + s[field], 0);
   const usEval = sum(us, 'evalAmount'), usCost = sum(us, 'totalCost');
   const krEval = sum(kr, 'evalAmount'), krCost = sum(kr, 'totalCost');
-  const usDividendCost = us.reduce((n, s) => n + Math.min(s.totalCost, s.reinvestedCostKrw ?? 0), 0);
-  const usPersonalCost = usCost - usDividendCost;
-  const openingPersonalCost = openingHoldings.filter(h => h.snapshotDate && h.market === 'US').reduce((n, h) => {
-    const cost = h.currency === 'USD' ? h.costKrw ?? 0 : h.totalCost;
-    const reinvested = h.currency === 'USD'
-      ? (h.reinvestedCost ?? 0) * (h.totalCost > 0 ? cost / h.totalCost : 0)
-      : h.reinvestedCost ?? 0;
-    return n + cost - reinvested;
-  }, 0);
-  const personalContributions = krCost + openingPersonalCost + (cashSummary?.openingCashKrw ?? 0) + (cashSummary?.depositsKrw ?? 0);
-  const personalProfit = cashSummary?.complete && hasData
-    ? totalEval + cashSummary.cashKrw + cashSummary.withdrawalsKrw - personalContributions
-    : null;
-  const personalRate = personalProfit != null && personalContributions > 0
-    ? personalProfit / personalContributions * 100 : null;
+  const accountOf = (h: StockHolding) => h.id.startsWith('mini_') || h.account === '미니스탁' ? 'mini' : 'shin';
+  const snapshot = openingHoldings.filter(h => h.snapshotDate && h.market === 'US');
+  const initialCost = (h: StockHolding) => h.currency === 'USD' ? h.costKrw ?? 0 : h.totalCost;
+  const baseline = (account: string) => snapshot.filter(h => accountOf(h) === account).reduce((n, h) => n + initialCost(h), 0);
+  const miniInitial = baseline('mini'), shinInitial = baseline('shin');
+  const knownOpeningFor = (account: 'mini' | 'shin') => snapshot.filter(h => accountOf(h) === account).reduce((n, h) => n + (h.currency === 'USD'
+    ? (h.reinvestedCost ?? 0) * (h.totalCost > 0 ? initialCost(h) / h.totalCost : 0)
+    : h.reinvestedCost ?? 0), 0);
+  const maxPersonal = (account: 'mini' | 'shin') => baseline(account) - knownOpeningFor(account);
+  const isValidBasis = (account: 'mini' | 'shin') => personalBasis[account] != null && personalBasis[account]! >= 0 && personalBasis[account]! <= maxPersonal(account) + 0.01;
+  const hasLaterSale = snapshot.some(h => (trades[h.id] ?? []).some(t => !t.historical && t.type === 'sell'));
+  const classified = isValidBasis('mini') && isValidBasis('shin') && !hasLaterSale;
+  const knownDividend = us.reduce((n, s) => n + Math.min(s.totalCost, s.reinvestedCostKrw ?? 0), 0);
+  // Opening cost is classified only after the user supplies its personal-funded portion.
+  // New buys use their recorded funding source; sells remove cost proportionally.
+  const classifiedDividend = classified ? miniInitial - personalBasis.mini! + shinInitial - personalBasis.shin! +
+    Math.max(0, knownDividend - snapshot.reduce((n,h) => n + (h.currency === 'USD'
+      ? (h.reinvestedCost ?? 0) * (h.totalCost > 0 ? initialCost(h) / h.totalCost : 0)
+      : h.reinvestedCost ?? 0),0)) : null;
+  const usDividendCost = classifiedDividend == null ? knownDividend : Math.min(usCost, classifiedDividend);
+  const usPersonalCost = classified ? usCost - usDividendCost : null;
+  const pureBasis = classified ? krCost + usPersonalCost! : null;
+  const personalProfit = pureBasis == null || !hasData ? null : totalEval - pureBasis;
+  const personalRate = personalProfit != null && pureBasis! > 0 ? personalProfit / pureBasis! * 100 : null;
   const annualDividend = originalStocks.every(s => s?.annualDividend != null) && hasData
     ? originalStocks.reduce((n,s) => n + (s?.annualDividend ?? 0) * (s?.currency === 'USD' ? fx?.price ?? 0 : 1),0) : null;
   const fmt = (n: number) => new Intl.NumberFormat('ko-KR', { maximumFractionDigits: 0 }).format(Math.round(n));
@@ -75,22 +87,40 @@ export default function OverviewTab({ stocks: originalStocks, openingHoldings, c
             <div>(한) {hasData ? card.krValue : '-'}</div>
             {card.label === '총 투자금액' ? (
               <>
-                <div>(미) 내 돈 {hasData ? fmt(usPersonalCost) : '-'}</div>
-                <div>(미) 배당 재투자 {hasData ? fmt(usDividendCost) : '-'}</div>
+                <div>(미) 내 돈 {hasData && usPersonalCost != null ? fmt(usPersonalCost) : '-'}</div>
+                <div>(미) 배당 재투자 {hasData && classified ? fmt(usDividendCost) : '-'}</div>
+                {!classified && <div>(미) 미분류 {hasData ? fmt(usCost - knownDividend) : '-'}</div>}
               </>
-            ) : <div>(미) {hasData ? card.usValue : '-'}</div>}
+            ) : <div>(미) {card.label === '총 수익' || card.label === '총 수익률' ? '전체 ' : ''}{hasData ? card.usValue : '-'}</div>}
             {card.label === '총 수익' && (
               <div className="mt-1 border-t border-gray-100 pt-1 text-gray-700">
-                내 돈 기준(추정) {personalProfit == null ? '-' : fmt(personalProfit)}
+                <div>(미) 내 돈 기준 {usPersonalCost == null || !hasData ? '-' : fmt(usEval - usPersonalCost)}</div>
+                <div>전체 내 돈 기준 {personalProfit == null ? '-' : fmt(personalProfit)}</div>
               </div>
             )}
             {card.label === '총 수익률' && (
               <div className="mt-1 border-t border-gray-100 pt-1 text-gray-700">
-                내 돈 기준(추정) {personalRate == null ? '-' : fmtPct(personalRate)}
+                <div>(미) 내 돈 기준 {usPersonalCost == null || !hasData || usPersonalCost <= 0 ? '-' : fmtPct((usEval - usPersonalCost) / usPersonalCost * 100)}</div>
+                <div>전체 내 돈 기준 {personalRate == null ? '-' : fmtPct(personalRate)}</div>
               </div>
             )}
           </div>
         </div>)}
+      </div>
+      <div className="bg-white rounded-xl border border-gray-100 p-3 text-xs text-gray-600">
+        <div className="font-semibold text-gray-800 mb-2">미국 주식 최초 내 돈 매수원금</div>
+        <div className="grid grid-cols-2 gap-2">
+          {([['mini', '미니스탁', maxPersonal('mini')], ['shin', '신한투자', maxPersonal('shin')]] as const).map(([account, name, maximum]) =>
+            <label key={account} className="min-w-0">
+              <span>{name} (최대 {fmt(maximum)})</span>
+              <input aria-label={name + ' 최초 내 돈 매수원금'} type="number" min="0" max={maximum} step="any"
+                value={personalBasis[account] ?? ''} placeholder="원 단위 입력"
+                onChange={e => onPersonalBasisChange(account, e.target.value === '' ? null : Number(e.target.value))}
+                className="block w-full mt-1 rounded-lg border border-gray-200 p-2" />
+              {personalBasis[account] != null && !isValidBasis(account) && <span className="text-red-500">0~{fmt(maximum)} 사이로 입력</span>}
+            </label>)}
+        </div>
+        {hasLaterSale && <div className="mt-2 text-red-500">이후 매도한 종목이 있어 정확한 원금 배분을 다시 확인해야 합니다.</div>}
       </div>
       <div className="grid grid-cols-2 gap-2 sm:gap-3">
         {[{label:'연간 예상 배당액',value:annualDividend},{label:'월평균 예상 배당액',value:annualDividend == null ? null : annualDividend/12}].map(item =>
