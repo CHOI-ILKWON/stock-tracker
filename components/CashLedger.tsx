@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { StockHolding, Trade } from '@/lib/types';
 import { money } from '@/lib/portfolio';
+import { removeDividendFormData } from '@/lib/remove-dividend-form-data';
 
 type Account = 'mini' | 'shin';
 type Currency = 'USD' | 'KRW';
@@ -31,7 +32,7 @@ export default function CashLedger({ holdings, trades, fx, onSummaryChange, onEn
   const [editing, setEditing] = useState<string | null>(null);
   const [error, setError] = useState('');
   const [ready, setReady] = useState(false);
-  useEffect(() => { try { const saved = JSON.parse(localStorage.getItem(key) ?? '{}'); if (saved.opening) setOpening(saved.opening); if (saved.entries) setEntries(saved.entries); } catch { setError('\uC800\uC7A5\uB41C \uD604\uAE08 \uAE30\uB85D\uC744 \uC77D\uC9C0 \uBABB\uD588\uC2B5\uB2C8\uB2E4.'); } finally { setReady(true); } }, []);
+  useEffect(() => { try { removeDividendFormData(); const saved = JSON.parse(localStorage.getItem(key) ?? '{}'); if (saved.opening) setOpening(saved.opening); if (saved.entries) setEntries(saved.entries); } catch { setError('\uC800\uC7A5\uB41C \uD604\uAE08 \uAE30\uB85D\uC744 \uC77D\uC9C0 \uBABB\uD588\uC2B5\uB2C8\uB2E4.'); } finally { setReady(true); } }, []);
   useEffect(() => {
     const reload = () => { try { const saved = JSON.parse(localStorage.getItem(key) ?? '{}'); if (saved.entries) setEntries(saved.entries); } catch {} };
     window.addEventListener('portfolioCashLedgerChanged', reload);
