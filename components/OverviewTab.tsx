@@ -1,7 +1,8 @@
 'use client';
 
-import { ComputedStock, IndexQuote, QuoteResult } from '@/lib/types';
+import { ComputedStock, IndexQuote, QuoteResult, StockHolding } from '@/lib/types';
 import { money } from '@/lib/portfolio';
+import { CashSummary } from './CashLedger';
 
 function fmtPct(n: number) {
   return (n >= 0 ? '+' : '') + n.toFixed(2) + '%';
@@ -15,12 +16,14 @@ function profitColor(n: number) {
 interface Props {
   fx?: QuoteResult;
   stocks: (ComputedStock | null)[];
+  openingHoldings: StockHolding[];
+  cashSummary: CashSummary | null;
   indices: IndexQuote[];
   loading: boolean;
   onAddStock: () => void;
 }
 
-export default function OverviewTab({ stocks: originalStocks, indices, loading, onAddStock, fx }: Props) {
+export default function OverviewTab({ stocks: originalStocks, openingHoldings, cashSummary, indices, loading, onAddStock, fx }: Props) {
   const stocks = originalStocks.map(s => s && s.currency === 'USD' ? fx?.price ? { ...s, evalAmount: s.evalAmount * fx.price, totalCost: s.costKrw ?? s.totalCost * fx.price, profit: s.evalAmount * fx.price - (s.costKrw ?? s.totalCost * fx.price) } : null : s);
   const valid = stocks.filter((s): s is ComputedStock => s !== null);
   const totalEval = valid.reduce((sum, s) => sum + s.evalAmount, 0);
@@ -33,6 +36,21 @@ export default function OverviewTab({ stocks: originalStocks, indices, loading, 
   const sum = (items: ComputedStock[], field: 'evalAmount' | 'totalCost') => items.reduce((n, s) => n + s[field], 0);
   const usEval = sum(us, 'evalAmount'), usCost = sum(us, 'totalCost');
   const krEval = sum(kr, 'evalAmount'), krCost = sum(kr, 'totalCost');
+  const usDividendCost = us.reduce((n, s) => n + Math.min(s.totalCost, s.reinvestedCostKrw ?? 0), 0);
+  const usPersonalCost = usCost - usDividendCost;
+  const openingPersonalCost = openingHoldings.filter(h => h.snapshotDate && h.market === 'US').reduce((n, h) => {
+    const cost = h.currency === 'USD' ? h.costKrw ?? 0 : h.totalCost;
+    const reinvested = h.currency === 'USD'
+      ? (h.reinvestedCost ?? 0) * (h.totalCost > 0 ? cost / h.totalCost : 0)
+      : h.reinvestedCost ?? 0;
+    return n + cost - reinvested;
+  }, 0);
+  const personalContributions = krCost + openingPersonalCost + (cashSummary?.openingCashKrw ?? 0) + (cashSummary?.depositsKrw ?? 0);
+  const personalProfit = cashSummary?.complete && hasData
+    ? totalEval + cashSummary.cashKrw + cashSummary.withdrawalsKrw - personalContributions
+    : null;
+  const personalRate = personalProfit != null && personalContributions > 0
+    ? personalProfit / personalContributions * 100 : null;
   const annualDividend = originalStocks.every(s => s?.annualDividend != null) && hasData
     ? originalStocks.reduce((n,s) => n + (s?.annualDividend ?? 0) * (s?.currency === 'USD' ? fx?.price ?? 0 : 1),0) : null;
   const fmt = (n: number) => new Intl.NumberFormat('ko-KR', { maximumFractionDigits: 0 }).format(Math.round(n));
@@ -55,7 +73,22 @@ export default function OverviewTab({ stocks: originalStocks, indices, loading, 
           <div className={`font-bold tabular-nums whitespace-nowrap text-[clamp(15px,3.8vw,24px)] tracking-tight ${card.color}`}>{hasData ? card.value : '-'}</div>
           <div className="mt-1 text-[11px] leading-4 text-gray-500 tabular-nums whitespace-nowrap">
             <div>(한) {hasData ? card.krValue : '-'}</div>
-            <div>(미) {hasData ? card.usValue : '-'}</div>
+            {card.label === '총 투자금액' ? (
+              <>
+                <div>(미) 내 돈 {hasData ? fmt(usPersonalCost) : '-'}</div>
+                <div>(미) 배당 재투자 {hasData ? fmt(usDividendCost) : '-'}</div>
+              </>
+            ) : <div>(미) {hasData ? card.usValue : '-'}</div>}
+            {card.label === '총 수익' && (
+              <div className="mt-1 border-t border-gray-100 pt-1 text-gray-700">
+                내 돈 기준(추정) {personalProfit == null ? '-' : fmt(personalProfit)}
+              </div>
+            )}
+            {card.label === '총 수익률' && (
+              <div className="mt-1 border-t border-gray-100 pt-1 text-gray-700">
+                내 돈 기준(추정) {personalRate == null ? '-' : fmtPct(personalRate)}
+              </div>
+            )}
           </div>
         </div>)}
       </div>
