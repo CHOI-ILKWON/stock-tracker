@@ -4,7 +4,6 @@ import { useState } from 'react';
 import { ComputedStock, IndexQuote, Trade } from '@/lib/types';
 import { money } from '@/lib/portfolio';
 import SignalBadge from './SignalBadge';
-import DividendLedger from './DividendLedger';
 import TradeModal from './TradeModal';
 
 function fmtPct(n: number) {
@@ -136,7 +135,6 @@ export default function StockTab({
         <p>월평균 예상 배당 {stock.monthlyDividend == null ? '조회 불가' : money(stock.monthlyDividend, stock.currency)}</p>
         <p className="text-xs text-gray-500">최근 12개월 주당 배당 × 현재 수량 기준 세전 추정입니다. 월평균은 연간 추정액 ÷ 12입니다.</p>
       </section>
-      <DividendLedger key={stock.id} stockId={stock.id} currency={stock.currency} />
       {/* Technicals */}
       <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-4">
         <h3 className="text-sm font-semibold text-gray-700 mb-3">기술 지표</h3>
