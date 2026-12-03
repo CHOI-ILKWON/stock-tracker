@@ -48,7 +48,7 @@ export const STOCK_HOLDINGS: StockHolding[] = [
   },
   {
     id: 'tiger_battery',
-    symbol: '305720.KS',
+    symbol: '305540.KS',
     name: 'TIGER 2차전지',
     shares: 10,
     avgPrice: 20275,
@@ -60,6 +60,7 @@ export const STOCK_HOLDINGS: StockHolding[] = [
 export const INDEX_SYMBOLS = [
   { symbol: '^KS11', name: 'KOSPI' },
   { symbol: '^KQ11', name: 'KOSDAQ' },
+  { symbol: '^GSPC', name: 'S&P 500' },
 ];
 
 export const UNIQUE_STOCK_SYMBOLS = Array.from(new Set(STOCK_HOLDINGS.map((h) => h.symbol)));

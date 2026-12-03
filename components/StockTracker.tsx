@@ -12,6 +12,9 @@ import {
   Trade,
   StockHolding,
 } from '@/lib/types';
+import { US_HOLDINGS, mergeUSHoldings } from '@/lib/us-holdings';
+import { position } from '@/lib/portfolio';
+import importedTrades from '@/lib/imported-trades.json';
 import OverviewTab from './OverviewTab';
 import StockTab from './StockTab';
 import AddStockModal from './AddStockModal';
@@ -27,35 +30,42 @@ export default function StockTracker() {
   const [showAddModal, setShowAddModal] = useState(false);
 
   // Dynamic holdings — loaded from localStorage, defaults to hardcoded STOCK_HOLDINGS
-  const [holdings, setHoldings] = useState<StockHolding[]>(STOCK_HOLDINGS);
-  const [priceData, setPriceData] = useState<Record<string, QuoteResult>>({});
+  const [holdings, setHoldings] = useState<StockHolding[]>([...STOCK_HOLDINGS, ...US_HOLDINGS]);
+  const [dividends, setDividends] = useState<Record<string, { annualPerShare: number; monthlyPerShare: number }>>({});
+  const [priceData, setPriceData] = useState<Record<string, QuoteResult>>({ 'KRW=X': { symbol: 'KRW=X', price: 6199841 / (1264.1239 + 89.4 + 3300.0073 + 8.6624 + 13.0524), change: null, changePercent: null } });
   const [technicalsData, setTechnicalsData] = useState<Record<string, Technicals>>({});
   const [highPrices, setHighPrices] = useState<Record<string, number>>({});
   const [trades, setTrades] = useState<Record<string, Trade[]>>({});
 
   // Refs for stale-closure-safe access inside fetchData
   const highPricesRef = useRef<Record<string, number>>({});
-  const holdingsRef = useRef<StockHolding[]>(STOCK_HOLDINGS);
+  const holdingsRef = useRef<StockHolding[]>([...STOCK_HOLDINGS, ...US_HOLDINGS]);
   useEffect(() => { holdingsRef.current = holdings; }, [holdings]);
 
-  // Load all persisted data from localStorage once on mount
+  // Convert existing positions once, retaining transaction history as an archive.
   useEffect(() => {
     try {
-      const storedHoldings = localStorage.getItem('stockHoldings');
-      if (storedHoldings) {
-        const parsed: StockHolding[] = JSON.parse(storedHoldings);
-        setHoldings(parsed);
-        holdingsRef.current = parsed;
+      const stored = localStorage.getItem('stockHoldings');
+      let saved: StockHolding[] = stored ? JSON.parse(stored) : STOCK_HOLDINGS;
+      const savedTrades: Record<string, Trade[]> = JSON.parse(localStorage.getItem('stockTrades') ?? '{}');
+      let ledger: Record<string, Trade[]> = { ...importedTrades as Record<string, Trade[]>, ...savedTrades };
+      if (!localStorage.getItem('portfolioSnapshotV1')) {
+        saved = saved.map(h => ({ ...h, ...position(h, savedTrades[h.id] ?? []), snapshotDate: '2026-12-03' }));
+        saved = mergeUSHoldings(saved);
+        ledger = Object.fromEntries(Object.entries(ledger).map(([id, entries]) => [id, entries.map(t => ({ ...t, historical: true }))]));
+        localStorage.setItem('stockHoldings', JSON.stringify(saved));
+        localStorage.setItem('stockTrades', JSON.stringify(ledger));
+        localStorage.setItem('portfolioSnapshotV1', '1');
       }
-      const storedHigh = localStorage.getItem('stockHighPrices');
-      if (storedHigh) {
-        const p = JSON.parse(storedHigh);
-        highPricesRef.current = p;
-        setHighPrices(p);
-      }
-      const storedTrades = localStorage.getItem('stockTrades');
-      if (storedTrades) setTrades(JSON.parse(storedTrades));
-    } catch {}
+      setHoldings(saved);
+      holdingsRef.current = saved;
+      setTrades(ledger);
+      const highs = JSON.parse(localStorage.getItem('stockHighPrices') ?? '{}');
+      highPricesRef.current = highs;
+      setHighPrices(highs);
+    } catch {
+      alert('저장된 잔고를 읽거나 저장하지 못했습니다. 브라우저 저장 공간을 확인해 주세요.');
+    }
   }, []);
 
   // Unique symbols derived from current holdings — used as fetchData dependency
@@ -68,7 +78,7 @@ export default function StockTracker() {
     if (uniqueSymbols.length === 0) return;
     setLoading(true);
     try {
-      const allSymbols = [...uniqueSymbols, ...INDEX_SYMBOLS.map((i) => i.symbol)];
+      const allSymbols = [...uniqueSymbols, ...INDEX_SYMBOLS.map((i) => i.symbol), 'KRW=X'];
       const quotesPromise = fetch(`/api/quote?symbols=${allSymbols.join(',')}`)
         .then((r) => r.json() as Promise<QuoteResult[]>);
       const historyPromises = uniqueSymbols.map((s) =>
@@ -87,7 +97,11 @@ export default function StockTracker() {
       if (Array.isArray(quotesData)) {
         quotesData.forEach((q) => { newPriceData[q.symbol] = q; });
       }
-      setPriceData(newPriceData);
+      setPriceData(prev => ({ ...newPriceData, 'KRW=X': newPriceData['KRW=X']?.price ? newPriceData['KRW=X'] : prev['KRW=X'] }));
+      const dividendResults = await Promise.all(uniqueSymbols.map(async symbol => {
+        try { const response = await fetch(`/api/dividends?symbol=${encodeURIComponent(symbol)}`); return { symbol, value: response.ok ? await response.json() : null }; } catch { return { symbol, value: null }; }
+      }));
+      setDividends(Object.fromEntries(dividendResults.filter(r => r.value).map(r => [r.symbol, r.value])));
 
       const newTech: Record<string, Technicals> = {};
       historyResults.forEach(({ symbol, data }) => {
@@ -98,7 +112,9 @@ export default function StockTracker() {
       // Update high prices using ref (avoids stale closure)
       const newHigh = { ...highPricesRef.current };
       holdingsRef.current.forEach((h) => {
-        const p = newPriceData[h.symbol]?.price;
+        const raw = newPriceData[h.symbol]?.price;
+        const rate = h.market === 'US' && h.currency === 'KRW' ? newPriceData['KRW=X']?.price : 1;
+        const p = raw != null && rate ? raw * rate : null;
         if (p != null && p > (newHigh[h.id] ?? 0)) newHigh[h.id] = p;
       });
       highPricesRef.current = newHigh;
@@ -158,8 +174,18 @@ export default function StockTracker() {
 
   // ── Trade management ─────────────────────────────────────────────
   const addTrade = useCallback((stockId: string, trade: Omit<Trade, 'id'>) => {
+    const holding = holdingsRef.current.find(h => h.id === stockId);
+    if (!holding) return;
+    if (holding.currency === 'USD' && !priceData['KRW=X']?.price) { alert('거래 원화 환산에 필요한 환율을 먼저 조회해 주세요.'); return; }
+    const entries = [...(trades[stockId] ?? []).filter(t => !t.historical), trade].sort((a,b) => a.date.localeCompare(b.date));
+    let available = holding.snapshotDate ? holding.shares : 0;
+    for (const entry of entries) {
+      available += entry.type === 'buy' ? entry.shares : -entry.shares;
+      if (available < -0.00000001) { alert('해당 날짜의 보유수량보다 많이 매도할 수 없습니다.'); return; }
+    }
     const newTrade: Trade = {
       ...trade,
+      exchangeRate: holding.currency === 'USD' ? priceData['KRW=X']?.price ?? undefined : 1,
       id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
     };
     setTrades((prev) => {
@@ -172,9 +198,17 @@ export default function StockTracker() {
       try { localStorage.setItem('stockTrades', JSON.stringify(updated)); } catch {}
       return updated;
     });
-  }, []);
+  }, [trades, priceData]);
 
   const deleteTrade = useCallback((stockId: string, tradeId: string) => {
+    const holding = holdingsRef.current.find(h => h.id === stockId);
+    if (!holding) return;
+    let available = holding.snapshotDate ? holding.shares : 0;
+    for (const entry of [...(trades[stockId] ?? [])].filter(t => !t.historical && t.id !== tradeId).sort((a,b) => a.date.localeCompare(b.date))) {
+      available += entry.type === 'buy' ? entry.shares : -entry.shares;
+      if (available < -0.00000001) { alert('이 매수를 삭제하면 이후 매도수량이 잔고를 초과합니다. 이후 매도를 먼저 수정해 주세요.'); return; }
+    }
+
     setTrades((prev) => {
       const updated = {
         ...prev,
@@ -183,7 +217,7 @@ export default function StockTracker() {
       try { localStorage.setItem('stockTrades', JSON.stringify(updated)); } catch {}
       return updated;
     });
-  }, []);
+  }, [trades]);
 
   // ── Derived data ─────────────────────────────────────────────────
   const indices = useMemo<IndexQuote[]>(() => {
@@ -200,10 +234,15 @@ export default function StockTracker() {
 
   const computedStocks = useMemo<(ComputedStock | null)[]>(() => {
     return holdings.map((holding) => {
-      const q = priceData[holding.symbol];
-      if (!q || q.price == null) return null;
+      const raw = priceData[holding.symbol];
+      const factor = holding.market === 'US' && holding.currency === 'KRW' ? priceData['KRW=X']?.price : 1;
+      const live = raw?.price != null && !!factor;
+      if (!live && holding.snapshotPrice == null) return null;
+      const q = { price: live ? raw!.price! * factor! : holding.snapshotPrice!, change: live ? (raw?.change ?? 0) * factor! : 0, changePercent: live ? raw?.changePercent ?? 0 : 0 };
+      const scale = factor ?? 1;
 
-      const tech = technicalsData[holding.symbol] ?? EMPTY_TECH;
+      const baseTech = technicalsData[holding.symbol] ?? EMPTY_TECH;
+      const tech = { ...baseTech, ma20: baseTech.ma20 == null ? null : baseTech.ma20 * scale, ma60: baseTech.ma60 == null ? null : baseTech.ma60 * scale, ma20Yesterday: baseTech.ma20Yesterday == null ? null : baseTech.ma20Yesterday * scale, recentCloses: baseTech.recentCloses.map(p => p * scale) };
       const indexQ = priceData[holding.indexSymbol];
       const indexChangePercent = indexQ?.changePercent ?? 0;
       const highPrice = highPrices[holding.id] ?? q.price;
@@ -211,22 +250,7 @@ export default function StockTracker() {
 
       // Derive position from trade history if available; else use hardcoded defaults
       const holdingTrades = trades[holding.id] ?? [];
-      let shares: number, avgPrice: number, totalCost: number;
-
-      if (holdingTrades.length > 0) {
-        const buys = holdingTrades.filter((t) => t.type === 'buy');
-        const sells = holdingTrades.filter((t) => t.type === 'sell');
-        const totalBuyShares = buys.reduce((s, t) => s + t.shares, 0);
-        const totalSoldShares = sells.reduce((s, t) => s + t.shares, 0);
-        const totalBuyAmount = buys.reduce((s, t) => s + t.amount, 0);
-        shares = Math.max(0, totalBuyShares - totalSoldShares);
-        avgPrice = totalBuyShares > 0 ? totalBuyAmount / totalBuyShares : holding.avgPrice;
-        totalCost = avgPrice * shares;
-      } else {
-        shares = holding.shares;
-        avgPrice = holding.avgPrice;
-        totalCost = holding.totalCost;
-      }
+      const { shares, avgPrice, totalCost, costKrw, reinvestedCost } = position(holding, holdingTrades);
 
       const evalAmount = q.price * shares;
       const profit = evalAmount - totalCost;
@@ -237,6 +261,11 @@ export default function StockTracker() {
         shares,
         avgPrice,
         totalCost,
+        reinvestedCost,
+        costKrw,
+        quoteIsSnapshot: !live,
+        annualDividend: dividends[holding.symbol]?.annualPerShare == null ? undefined : dividends[holding.symbol].annualPerShare * shares * scale,
+        monthlyDividend: dividends[holding.symbol]?.monthlyPerShare == null ? undefined : dividends[holding.symbol].monthlyPerShare * shares * scale,
         currentPrice: q.price,
         change: q.change ?? 0,
         changePercent: q.changePercent ?? 0,
@@ -246,13 +275,13 @@ export default function StockTracker() {
         highPrice,
         fromHighPercent,
         technicals: tech,
-        buySignals: calculateBuySignals(q.price, q.changePercent ?? 0, tech, fromHighPercent),
-        sellSignals: calculateSellSignals(
+        buySignals: !live ? [] : calculateBuySignals(q.price, q.changePercent ?? 0, tech, fromHighPercent),
+        sellSignals: !live ? [] : calculateSellSignals(
           q.price, avgPrice, q.changePercent ?? 0, indexChangePercent, tech, fromHighPercent
         ),
       };
     });
-  }, [priceData, technicalsData, highPrices, trades, holdings]);
+  }, [priceData, technicalsData, highPrices, trades, holdings, dividends]);
 
   const tabs = ['종합', ...holdings.map((h) => h.name)];
 
@@ -301,13 +330,14 @@ export default function StockTracker() {
       {/* Tab content */}
       {activeTab === 0 ? (
         <OverviewTab
+          fx={priceData['KRW=X']}
           stocks={computedStocks}
           indices={indices}
           loading={loading}
           onAddStock={() => setShowAddModal(true)}
         />
       ) : (
-        <StockTab
+        <StockTab key={holdings[activeTab - 1]?.id}
           stock={computedStocks[activeTab - 1]}
           index={
             indices.find(

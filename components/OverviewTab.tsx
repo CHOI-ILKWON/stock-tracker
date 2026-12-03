@@ -1,6 +1,7 @@
 'use client';
 
-import { ComputedStock, IndexQuote } from '@/lib/types';
+import { ComputedStock, IndexQuote, QuoteResult } from '@/lib/types';
+import { money } from '@/lib/portfolio';
 import SignalBadge from './SignalBadge';
 
 function fmtKRW(n: number) {
@@ -16,29 +17,42 @@ function profitColor(n: number) {
 }
 
 interface Props {
+  fx?: QuoteResult;
   stocks: (ComputedStock | null)[];
   indices: IndexQuote[];
   loading: boolean;
   onAddStock: () => void;
 }
 
-export default function OverviewTab({ stocks, indices, loading, onAddStock }: Props) {
+export default function OverviewTab({ stocks: originalStocks, indices, loading, onAddStock, fx }: Props) {
+  const stocks = originalStocks.map(s => s && s.currency === 'USD' ? fx?.price ? { ...s, evalAmount: s.evalAmount * fx.price, totalCost: s.costKrw ?? s.totalCost * fx.price, profit: s.evalAmount * fx.price - (s.costKrw ?? s.totalCost * fx.price) } : null : s);
   const valid = stocks.filter((s): s is ComputedStock => s !== null);
   const totalEval = valid.reduce((sum, s) => sum + s.evalAmount, 0);
   const totalCost = valid.reduce((sum, s) => sum + s.totalCost, 0);
   const totalProfit = totalEval - totalCost;
   const totalProfitRate = totalCost > 0 ? (totalProfit / totalCost) * 100 : 0;
-  const hasData = valid.length > 0;
+  const hasData = valid.length > 0 && valid.length === stocks.length;
 
   return (
     <div className="space-y-4">
+      <p className="text-xs text-gray-500">USD/KRW {fx?.price ? money(fx.price) : '조회 불가'} · {fx?.marketTime ? new Date(fx.marketTime * 1000).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul' }) + ' KST' : '2026-12-03 잔고에서 역산한 참고 환율'}</p>
+      <section className="bg-white border rounded-xl p-4 text-sm space-y-2">
+        {(['US', 'KR'] as const).map(market => {
+          const group = valid.filter(s => (s.market ?? 'KR') === market);
+          const value = group.reduce((sum,s) => sum + s.evalAmount,0);
+          const cost = group.reduce((sum,s) => sum + s.totalCost,0);
+          return <p key={market}>{market === 'US' ? '미국' : '한국'} · 평가 {hasData ? money(value) : '—'} · 손익 {hasData ? money(value-cost) : '—'} · 수익률 {hasData ? fmtPct(cost ? (value-cost)/cost*100 : 0) : '—'}</p>;
+        })}
+        <p>보유 매수금액 {hasData ? money(totalCost) : '조회 불가'}</p>
+        <p className="text-xs text-gray-500">신투 시작 원화 원가 합계는 제공 잔고 5,728,056원입니다. 종목별 원화 원가는 달러 원가 비중으로 배분했습니다. 추가 거래는 입력 당시 환율을 적용합니다.</p>
+      </section>
       {/* Summary cards */}
       <div className="grid grid-cols-3 gap-3">
         {[
           { label: '총 평가금액', value: hasData ? fmtKRW(totalEval) : '-', color: 'text-gray-900' },
           {
             label: '총 수익',
-            value: hasData ? (totalProfit >= 0 ? '+' : '−') + fmtKRW(totalProfit) : '-',
+            value: hasData ? money(totalProfit) : '-',
             color: hasData ? profitColor(totalProfit) : 'text-gray-900',
           },
           {
@@ -54,6 +68,13 @@ export default function OverviewTab({ stocks, indices, loading, onAddStock }: Pr
         ))}
       </div>
 
+      <section className="bg-white rounded-xl border p-4 text-sm space-y-2">
+        <p>확인된 배당 재투자 매수액 {hasData ? money(originalStocks.reduce((sum,s) => sum + (s?.reinvestedCost ?? 0) * (s?.currency === 'USD' ? fx?.price ?? 0 : 1),0)) : '—'}</p>
+        <p className="text-xs text-gray-500">시작 잔고의 본인 투자금은 미확정입니다. 앞으로 입력하는 매수는 선택한 자금 출처로 기록됩니다.</p>
+        <p>연간 예상 배당 {originalStocks.every(s => s?.annualDividend != null) && hasData ? money(originalStocks.reduce((sum,s) => sum + (s?.annualDividend ?? 0) * (s?.currency === 'USD' ? fx?.price ?? 0 : 1),0)) : '조회 불가'}</p>
+        <p>월평균 예상 배당 {originalStocks.every(s => s?.annualDividend != null) && hasData ? money(originalStocks.reduce((sum,s) => sum + (s?.annualDividend ?? 0) * (s?.currency === 'USD' ? fx?.price ?? 0 : 1),0)/12) : '조회 불가'}</p>
+        <p className="text-xs text-gray-500">최근 12개월 배당 기준 세전 추정입니다. 실제 지급월별 예상액은 배당 일정 확인이 필요합니다.</p>
+      </section>
       {/* Index cards */}
       <div className="grid grid-cols-2 gap-3">
         {indices.map((idx) => (
@@ -119,7 +140,7 @@ export default function OverviewTab({ stocks, indices, loading, onAddStock }: Pr
                       </td>
                       <td className="px-3 py-2.5 text-right text-gray-700 tabular-nums">
                         {stock.currentPrice > 0
-                          ? stock.currentPrice.toLocaleString('ko-KR')
+                          ? money(stock.currentPrice, stock.currency)
                           : '-'}
                       </td>
                       <td
@@ -128,7 +149,7 @@ export default function OverviewTab({ stocks, indices, loading, onAddStock }: Pr
                         }`}
                       >
                         {stock.totalCost > 0
-                          ? (stock.profit >= 0 ? '+' : '−') + fmtKRW(stock.profit)
+                          ? money(stock.profit)
                           : '—'}
                       </td>
                       <td
@@ -136,7 +157,7 @@ export default function OverviewTab({ stocks, indices, loading, onAddStock }: Pr
                           stock.totalCost > 0 ? profitColor(stock.profitRate) : 'text-gray-400'
                         }`}
                       >
-                        {stock.totalCost > 0 ? fmtPct(stock.profitRate) : '—'}
+                        {stock.totalCost > 0 ? fmtPct(stock.profit / stock.totalCost * 100) : '—'}
                       </td>
                       <td
                         className={`px-3 py-2.5 text-right tabular-nums ${profitColor(

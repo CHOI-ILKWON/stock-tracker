@@ -2,12 +2,11 @@
 
 import { useState } from 'react';
 import { ComputedStock, IndexQuote, Trade } from '@/lib/types';
+import { money } from '@/lib/portfolio';
 import SignalBadge from './SignalBadge';
+import DividendLedger from './DividendLedger';
 import TradeModal from './TradeModal';
 
-function fmtKRW(n: number) {
-  return new Intl.NumberFormat('ko-KR').format(Math.round(Math.abs(n))) + '원';
-}
 function fmtPct(n: number) {
   return (n >= 0 ? '+' : '') + n.toFixed(2) + '%';
 }
@@ -47,19 +46,21 @@ export default function StockTab({
     );
   }
 
+  const fmtKRW = (n: number) => money(Math.abs(n), stock.currency);
   const { technicals: tech } = stock;
   const sortedTrades = [...trades].sort((a, b) => b.date.localeCompare(a.date));
   const hasTradeData = trades.length > 0;
 
   return (
     <div className="space-y-4">
+      {stock.quoteIsSnapshot && <p className="text-xs text-amber-700">실시간 조회 대기 또는 실패 · {stock.snapshotDate} 제공 잔고의 가격입니다.</p>}
       {/* Price summary cards */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <div className="bg-white rounded-xl p-3 border border-gray-100 shadow-sm">
           <div className="text-xs text-gray-400 mb-1">현재가</div>
           <div className="text-base font-bold text-gray-900 tabular-nums">
             {stock.currentPrice > 0
-              ? stock.currentPrice.toLocaleString('ko-KR') + '원'
+              ? stock.currentPrice.toLocaleString('ko-KR') + (stock.currency === 'USD' ? ' USD' : '원')
               : '-'}
           </div>
           <div className={`text-xs ${profitColor(stock.changePercent)}`}>
@@ -128,6 +129,14 @@ export default function StockTab({
         </div>
       </div>
 
+      <section className="bg-white rounded-xl p-4 border border-gray-100 text-sm space-y-2">
+        <p>확인된 배당 재투자 매수액 {money(stock.reinvestedCost ?? 0, stock.currency)}</p>
+        <p className="text-xs text-gray-500">이전 투자금의 자금 출처는 기존 장부 대조 중입니다.</p>
+        <p>연간 예상 배당 {stock.annualDividend == null ? '조회 불가' : money(stock.annualDividend, stock.currency)}</p>
+        <p>월평균 예상 배당 {stock.monthlyDividend == null ? '조회 불가' : money(stock.monthlyDividend, stock.currency)}</p>
+        <p className="text-xs text-gray-500">최근 12개월 주당 배당 × 현재 수량 기준 세전 추정입니다. 월평균은 연간 추정액 ÷ 12입니다.</p>
+      </section>
+      <DividendLedger key={stock.id} stockId={stock.id} currency={stock.currency} />
       {/* Technicals */}
       <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-4">
         <h3 className="text-sm font-semibold text-gray-700 mb-3">기술 지표</h3>
@@ -136,7 +145,7 @@ export default function StockTab({
             <div className="text-xs text-gray-400">20일 MA</div>
             <div className="text-sm font-medium text-gray-900 tabular-nums">
               {tech.ma20 != null
-                ? tech.ma20.toLocaleString('ko-KR', { maximumFractionDigits: 0 }) + '원'
+                ? tech.ma20.toLocaleString('ko-KR', { maximumFractionDigits: 0 }) + (stock.currency === 'USD' ? ' USD' : '원')
                 : '-'}
             </div>
             {tech.ma20 != null && (
@@ -153,7 +162,7 @@ export default function StockTab({
             <div className="text-xs text-gray-400">60일 MA</div>
             <div className="text-sm font-medium text-gray-900 tabular-nums">
               {tech.ma60 != null
-                ? tech.ma60.toLocaleString('ko-KR', { maximumFractionDigits: 0 }) + '원'
+                ? tech.ma60.toLocaleString('ko-KR', { maximumFractionDigits: 0 }) + (stock.currency === 'USD' ? ' USD' : '원')
                 : '-'}
             </div>
             {tech.ma60 != null && (
@@ -282,7 +291,7 @@ export default function StockTab({
         ) : (
           <>
             {/* Summary row */}
-            {(() => {
+            {!stock.snapshotDate && (() => {
               const buys = trades.filter((t) => t.type === 'buy');
               const sells = trades.filter((t) => t.type === 'sell');
               const totalBuyShares = buys.reduce((s, t) => s + t.shares, 0);
@@ -339,7 +348,7 @@ export default function StockTab({
                           trade.type === 'buy' ? 'text-red-500' : 'text-blue-500'
                         }`}
                       >
-                        {trade.type === 'buy' ? '매수' : '매도'}
+                        {trade.type === 'buy' ? '매수' : '매도'}{trade.historical ? ' (시작 잔고에 포함)' : trade.funding === 'dividend' ? ' (배당)' : ''}
                       </td>
                       <td className="py-2 text-right text-gray-700 tabular-nums">
                         {trade.price.toLocaleString('ko-KR')}
@@ -406,6 +415,9 @@ export default function StockTab({
       {modal && (
         <TradeModal
           type={modal}
+          maxShares={stock.shares}
+          minDate={stock.snapshotDate}
+          currency={stock.currency}
           stockName={stock.name}
           onSubmit={(trade) => {
             onAddTrade(trade);

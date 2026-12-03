@@ -11,7 +11,7 @@ interface Props {
 export default function AddStockModal({ onSubmit, onClose }: Props) {
   const [name, setName] = useState('');
   const [symbol, setSymbol] = useState('');
-  const [indexSymbol, setIndexSymbol] = useState<'^KS11' | '^KQ11'>('^KS11');
+  const [indexSymbol, setIndexSymbol] = useState<'^KS11' | '^KQ11' | '^GSPC'>('^KS11');
 
   const isValid = name.trim().length > 0 && symbol.trim().length > 0;
 
@@ -33,6 +33,8 @@ export default function AddStockModal({ onSubmit, onClose }: Props) {
       avgPrice: 0,
       totalCost: 0,
       indexSymbol,
+      market: indexSymbol === '^GSPC' ? 'US' : 'KR',
+      currency: indexSymbol === '^GSPC' ? 'USD' : 'KRW',
     });
   }
 
@@ -93,7 +95,7 @@ export default function AddStockModal({ onSubmit, onClose }: Props) {
           <div>
             <label className="block text-xs text-gray-500 mb-2">비교 지수</label>
             <div className="flex gap-4">
-              {(['^KS11', '^KQ11'] as const).map((s) => (
+              {(['^KS11', '^KQ11', '^GSPC'] as const).map((s) => (
                 <label key={s} className="flex items-center gap-2 cursor-pointer select-none">
                   <input
                     type="radio"
@@ -104,7 +106,7 @@ export default function AddStockModal({ onSubmit, onClose }: Props) {
                     className="accent-gray-900 w-4 h-4"
                   />
                   <span className="text-sm text-gray-700">
-                    {s === '^KS11' ? 'KOSPI' : 'KOSDAQ'}
+                    {s === '^KS11' ? 'KOSPI' : s === '^GSPC' ? '미국' : 'KOSDAQ'}
                   </span>
                 </label>
               ))}

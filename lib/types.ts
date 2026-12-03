@@ -5,7 +5,16 @@ export interface StockHolding {
   shares: number;
   avgPrice: number;
   totalCost: number;
-  indexSymbol: '^KS11' | '^KQ11';
+  costKrw?: number;
+  indexSymbol: '^KS11' | '^KQ11' | '^GSPC';
+  market?: 'KR' | 'US';
+  currency?: 'KRW' | 'USD';
+  account?: string;
+  snapshotDate?: string;
+  snapshotPrice?: number;
+  quoteIsSnapshot?: boolean;
+  reinvestedCost?: number;
+  fundingComplete?: boolean;
 }
 
 export interface QuoteResult {
@@ -13,6 +22,7 @@ export interface QuoteResult {
   price: number | null;
   change: number | null;
   changePercent: number | null;
+  marketTime?: number | null;
 }
 
 export interface HistoricalClose {
@@ -43,6 +53,8 @@ export interface ComputedStock extends StockHolding {
   technicals: Technicals;
   buySignals: BuySignal[];
   sellSignals: SellSignal[];
+  annualDividend?: number;
+  monthlyDividend?: number;
 }
 
 export interface IndexQuote {
@@ -59,4 +71,7 @@ export interface Trade {
   price: number;
   shares: number;
   amount: number; // price * shares
+  funding?: 'personal' | 'dividend';
+  historical?: boolean;
+  exchangeRate?: number;
 }

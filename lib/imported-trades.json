@@ -1,0 +1,430 @@
+{
+  "shin_jepi": [
+    {
+      "id": "import-20261203-0",
+      "type": "buy",
+      "date": "2026-03-06",
+      "price": 58.04656354648381,
+      "shares": 0.06271,
+      "amount": 3.6401,
+      "funding": "dividend",
+      "historical": true
+    },
+    {
+      "id": "import-20261203-2",
+      "type": "buy",
+      "date": "2026-03-27",
+      "price": 55.80832526621491,
+      "shares": 0.01033,
+      "amount": 0.5765,
+      "funding": "dividend",
+      "historical": true
+    },
+    {
+      "id": "import-20261203-4",
+      "type": "buy",
+      "date": "2026-04-17",
+      "price": 57.78095238095238,
+      "shares": 0.021,
+      "amount": 1.2134,
+      "funding": "dividend",
+      "historical": true
+    },
+    {
+      "id": "import-20261203-5",
+      "type": "buy",
+      "date": "2026-04-29",
+      "price": 57.12005108556832,
+      "shares": 0.01566,
+      "amount": 0.8945,
+      "funding": "dividend",
+      "historical": true
+    },
+    {
+      "id": "import-20261203-9",
+      "type": "buy",
+      "date": "2026-05-18",
+      "price": 56.0217958271237,
+      "shares": 0.10736,
+      "amount": 6.0145,
+      "funding": "dividend",
+      "historical": true
+    },
+    {
+      "id": "import-20261203-12",
+      "type": "buy",
+      "date": "2026-05-27",
+      "price": 56.34354278497001,
+      "shares": 0.03167,
+      "amount": 1.7844,
+      "funding": "dividend",
+      "historical": true
+    },
+    {
+      "id": "import-20261203-15",
+      "type": "buy",
+      "date": "2026-06-04",
+      "price": 55.70022427111887,
+      "shares": 0.08026,
+      "amount": 4.4705,
+      "funding": "dividend",
+      "historical": true
+    },
+    {
+      "id": "import-20261203-16",
+      "type": "buy",
+      "date": "2026-06-18",
+      "price": 56.18318756073858,
+      "shares": 0.04116,
+      "amount": 2.3125,
+      "funding": "dividend",
+      "historical": true
+    },
+    {
+      "id": "import-20261203-18",
+      "type": "buy",
+      "date": "2026-06-25",
+      "price": 56.23738587217684,
+      "shares": 0.04162,
+      "amount": 2.3406,
+      "funding": "dividend",
+      "historical": true
+    },
+    {
+      "id": "import-20261203-19",
+      "type": "buy",
+      "date": "2026-07-02",
+      "price": 56.50724149545301,
+      "shares": 0.02969,
+      "amount": 1.6777,
+      "funding": "dividend",
+      "historical": true
+    },
+    {
+      "id": "import-20261203-22",
+      "type": "buy",
+      "date": "2026-07-15",
+      "price": 56.63379124104732,
+      "shares": 0.08517,
+      "amount": 4.8235,
+      "funding": "dividend",
+      "historical": true
+    },
+    {
+      "id": "import-20261203-24",
+      "type": "buy",
+      "date": "2026-07-27",
+      "price": 57.09226467847157,
+      "shares": 0.03219,
+      "amount": 1.8378,
+      "funding": "dividend",
+      "historical": true
+    },
+    {
+      "id": "import-20261203-25",
+      "type": "buy",
+      "date": "2026-08-03",
+      "price": 57.30858468677495,
+      "shares": 0.02155,
+      "amount": 1.235,
+      "funding": "dividend",
+      "historical": true
+    },
+    {
+      "id": "import-20261203-26",
+      "type": "buy",
+      "date": "2026-08-04",
+      "price": 57.32233965014577,
+      "shares": 0.10976,
+      "amount": 6.2917,
+      "funding": "dividend",
+      "historical": true
+    },
+    {
+      "id": "import-20261203-27",
+      "type": "buy",
+      "date": "2026-08-12",
+      "price": 57.82243205895901,
+      "shares": 0.08684,
+      "amount": 5.0213,
+      "funding": "dividend",
+      "historical": true
+    },
+    {
+      "id": "import-20261203-29",
+      "type": "buy",
+      "date": "2026-08-27",
+      "price": 57.876052948255115,
+      "shares": 0.03324,
+      "amount": 1.9238,
+      "funding": "dividend",
+      "historical": true
+    },
+    {
+      "id": "import-20261203-31",
+      "type": "buy",
+      "date": "2026-09-08",
+      "price": 56.993810786914224,
+      "shares": 0.01131,
+      "amount": 0.6446,
+      "funding": "dividend",
+      "historical": true
+    },
+    {
+      "id": "import-20261203-32",
+      "type": "buy",
+      "date": "2026-09-08",
+      "price": 56.992956734224514,
+      "shares": 0.06957,
+      "amount": 3.965,
+      "funding": "dividend",
+      "historical": true
+    },
+    {
+      "id": "import-20261203-34",
+      "type": "buy",
+      "date": "2026-09-15",
+      "price": 56.246797608881295,
+      "shares": 0.02342,
+      "amount": 1.3173,
+      "funding": "dividend",
+      "historical": true
+    },
+    {
+      "id": "import-20261203-35",
+      "type": "buy",
+      "date": "2026-10-01",
+      "price": 55.858747993579456,
+      "shares": 0.11214,
+      "amount": 6.264,
+      "funding": "dividend",
+      "historical": true
+    },
+    {
+      "id": "import-20261203-37",
+      "type": "buy",
+      "date": "2026-10-06",
+      "price": 56.48782149548629,
+      "shares": 0.05871,
+      "amount": 3.3164,
+      "funding": "dividend",
+      "historical": true
+    },
+    {
+      "id": "import-20261203-38",
+      "type": "buy",
+      "date": "2026-11-04",
+      "price": 58.207514944491884,
+      "shares": 0.1171,
+      "amount": 6.8161,
+      "funding": "dividend",
+      "historical": true
+    },
+    {
+      "id": "import-20261203-40",
+      "type": "buy",
+      "date": "2026-11-11",
+      "price": 58.08565531475748,
+      "shares": 0.11628,
+      "amount": 6.7542,
+      "funding": "dividend",
+      "historical": true
+    }
+  ],
+  "shin_spy": [
+    {
+      "id": "import-20261203-1",
+      "type": "buy",
+      "date": "2026-03-06",
+      "price": 673.6607142857143,
+      "shares": 0.00448,
+      "amount": 3.018,
+      "funding": "dividend",
+      "historical": true
+    },
+    {
+      "id": "import-20261203-10",
+      "type": "buy",
+      "date": "2026-05-18",
+      "price": 737.2626387176326,
+      "shares": 0.00811,
+      "amount": 5.9792,
+      "funding": "dividend",
+      "historical": true
+    },
+    {
+      "id": "import-20261203-11",
+      "type": "buy",
+      "date": "2026-05-27",
+      "price": 750.1273885350319,
+      "shares": 0.00157,
+      "amount": 1.1777,
+      "funding": "dividend",
+      "historical": true
+    },
+    {
+      "id": "import-20261203-14",
+      "type": "buy",
+      "date": "2026-06-04",
+      "price": 755.8785942492012,
+      "shares": 0.00313,
+      "amount": 2.3659,
+      "funding": "dividend",
+      "historical": true
+    },
+    {
+      "id": "import-20261203-20",
+      "type": "buy",
+      "date": "2026-07-02",
+      "price": 744.9738219895288,
+      "shares": 0.00191,
+      "amount": 1.4229,
+      "funding": "dividend",
+      "historical": true
+    },
+    {
+      "id": "import-20261203-21",
+      "type": "buy",
+      "date": "2026-07-15",
+      "price": 753.5,
+      "shares": 0.0072,
+      "amount": 5.4252,
+      "funding": "dividend",
+      "historical": true
+    },
+    {
+      "id": "import-20261203-23",
+      "type": "buy",
+      "date": "2026-07-27",
+      "price": 738.8957055214723,
+      "shares": 0.00163,
+      "amount": 1.2044,
+      "funding": "dividend",
+      "historical": true
+    },
+    {
+      "id": "import-20261203-28",
+      "type": "buy",
+      "date": "2026-08-12",
+      "price": 772.6260869565217,
+      "shares": 0.00575,
+      "amount": 4.4426,
+      "funding": "dividend",
+      "historical": true
+    },
+    {
+      "id": "import-20261203-30",
+      "type": "buy",
+      "date": "2026-08-27",
+      "price": 770.3571428571429,
+      "shares": 0.00252,
+      "amount": 1.9413,
+      "funding": "dividend",
+      "historical": true
+    },
+    {
+      "id": "import-20261203-33",
+      "type": "buy",
+      "date": "2026-09-08",
+      "price": 767.1428571428571,
+      "shares": 0.00602,
+      "amount": 4.6182,
+      "funding": "dividend",
+      "historical": true
+    },
+    {
+      "id": "import-20261203-36",
+      "type": "buy",
+      "date": "2026-10-06",
+      "price": 779.8823529411766,
+      "shares": 0.0034,
+      "amount": 2.6516,
+      "funding": "dividend",
+      "historical": true
+    },
+    {
+      "id": "import-20261203-39",
+      "type": "buy",
+      "date": "2026-11-04",
+      "price": 766.872037914692,
+      "shares": 0.00844,
+      "amount": 6.4724,
+      "funding": "dividend",
+      "historical": true
+    },
+    {
+      "id": "import-20261203-41",
+      "type": "buy",
+      "date": "2026-12-02",
+      "price": 739.3972602739725,
+      "shares": 0.00365,
+      "amount": 2.6988,
+      "funding": "dividend",
+      "historical": true
+    }
+  ],
+  "shin_hoow": [
+    {
+      "id": "import-20261203-3",
+      "type": "buy",
+      "date": "2026-04-08",
+      "price": 23.06,
+      "shares": 1,
+      "amount": 23.06,
+      "funding": "dividend",
+      "historical": true
+    },
+    {
+      "id": "import-20261203-6",
+      "type": "buy",
+      "date": "2026-05-05",
+      "price": 23.637200000000004,
+      "shares": 3,
+      "amount": 70.9116,
+      "funding": "dividend",
+      "historical": true
+    },
+    {
+      "id": "import-20261203-7",
+      "type": "buy",
+      "date": "2026-05-06",
+      "price": 23.76,
+      "shares": 1,
+      "amount": 23.76,
+      "funding": "dividend",
+      "historical": true
+    },
+    {
+      "id": "import-20261203-8",
+      "type": "buy",
+      "date": "2026-05-06",
+      "price": 23.79,
+      "shares": 1,
+      "amount": 23.79,
+      "funding": "dividend",
+      "historical": true
+    }
+  ],
+  "shin_nvda": [
+    {
+      "id": "import-20261203-13",
+      "type": "buy",
+      "date": "2026-06-04",
+      "price": 216.7515923566879,
+      "shares": 0.01099,
+      "amount": 2.3821,
+      "funding": "dividend",
+      "historical": true
+    },
+    {
+      "id": "import-20261203-17",
+      "type": "buy",
+      "date": "2026-06-18",
+      "price": 209.22543352601159,
+      "shares": 0.00865,
+      "amount": 1.8098,
+      "funding": "dividend",
+      "historical": true
+    }
+  ]
+}

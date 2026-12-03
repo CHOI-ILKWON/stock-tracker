@@ -24,7 +24,7 @@ async function fetchQuote(symbol: string) {
       ? (change / prevClose) * 100
       : null;
 
-  return { symbol, price, change, changePercent };
+  return { symbol, price, change, changePercent, marketTime: meta.regularMarketTime ?? null };
 }
 
 export async function GET(request: Request) {
