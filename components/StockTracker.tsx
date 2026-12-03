@@ -32,7 +32,7 @@ export default function StockTracker() {
 
   // Dynamic holdings — loaded from localStorage, defaults to hardcoded STOCK_HOLDINGS
   const [holdings, setHoldings] = useState<StockHolding[]>([...STOCK_HOLDINGS, ...US_HOLDINGS]);
-  const [dividends, setDividends] = useState<Record<string, { annualPerShare: number; monthlyPerShare: number }>>({});
+  const [dividends, setDividends] = useState<Record<string, { annualPerShare: number; monthlyPerShare: number; payoutPerShare: number | null; period: string }>>({});
   const [priceData, setPriceData] = useState<Record<string, QuoteResult>>({ 'KRW=X': { symbol: 'KRW=X', price: 6199841 / (1264.1239 + 89.4 + 3300.0073 + 8.6624 + 13.0524), change: null, changePercent: null } });
   const [technicalsData, setTechnicalsData] = useState<Record<string, Technicals>>({});
   const [highPrices, setHighPrices] = useState<Record<string, number>>({});
@@ -267,6 +267,8 @@ export default function StockTracker() {
         quoteIsSnapshot: !live,
         annualDividend: dividends[holding.symbol]?.annualPerShare == null ? undefined : dividends[holding.symbol].annualPerShare * shares * scale,
         monthlyDividend: dividends[holding.symbol]?.monthlyPerShare == null ? undefined : dividends[holding.symbol].monthlyPerShare * shares * scale,
+        payoutPerShare: dividends[holding.symbol]?.payoutPerShare == null ? undefined : dividends[holding.symbol].payoutPerShare! * scale,
+        dividendPeriod: dividends[holding.symbol]?.period,
         currentPrice: q.price,
         change: q.change ?? 0,
         changePercent: q.changePercent ?? 0,
