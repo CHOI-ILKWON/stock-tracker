@@ -21,6 +21,7 @@ import AddStockModal from './AddStockModal';
 import CashLedger, { CashEntry, CashSummary } from './CashLedger';
 import { removeDividendFormData } from '@/lib/remove-dividend-form-data';
 import { applyShinHoldingsSnapshot } from '@/lib/shin-broker-update';
+import { applyMiniHoldingsSnapshot } from '@/lib/mini-broker-update';
 
 const EMPTY_TECH: Technicals = {
   ma20: null, ma60: null, rsi14: null, ma20Yesterday: null, recentCloses: [],
@@ -77,6 +78,9 @@ export default function StockTracker() {
       const brokerSnapshot = applyShinHoldingsSnapshot(saved, ledger);
       saved = brokerSnapshot.holdings;
       ledger = brokerSnapshot.trades;
+      const miniSnapshot = applyMiniHoldingsSnapshot(saved, ledger);
+      saved = miniSnapshot.holdings;
+      ledger = miniSnapshot.trades;
       setHoldings(saved);
       holdingsRef.current = saved;
       setTrades(ledger);

@@ -4,6 +4,7 @@ import { StockHolding, Trade } from '@/lib/types';
 import { money } from '@/lib/portfolio';
 import { removeDividendFormData } from '@/lib/remove-dividend-form-data';
 import { applyShinCashSnapshot } from '@/lib/shin-broker-update';
+import { applyMiniCashSnapshot } from '@/lib/mini-broker-update';
 
 type Account = 'mini' | 'shin';
 type Currency = 'USD' | 'KRW';
@@ -33,7 +34,7 @@ export default function CashLedger({ holdings, trades, fx, onSummaryChange, onEn
   const [editing, setEditing] = useState<string | null>(null);
   const [error, setError] = useState('');
   const [ready, setReady] = useState(false);
-  useEffect(() => { try { removeDividendFormData(); applyShinCashSnapshot(); const saved = JSON.parse(localStorage.getItem(key) ?? '{}'); if (saved.opening) setOpening(saved.opening); if (saved.entries) setEntries(saved.entries); } catch { setError('\uC800\uC7A5\uB41C \uD604\uAE08 \uAE30\uB85D\uC744 \uC77D\uC9C0 \uBABB\uD588\uC2B5\uB2C8\uB2E4.'); } finally { setReady(true); } }, []);
+  useEffect(() => { try { removeDividendFormData(); applyShinCashSnapshot(); applyMiniCashSnapshot(); const saved = JSON.parse(localStorage.getItem(key) ?? '{}'); if (saved.opening) setOpening(saved.opening); if (saved.entries) setEntries(saved.entries); } catch { setError('\uC800\uC7A5\uB41C \uD604\uAE08 \uAE30\uB85D\uC744 \uC77D\uC9C0 \uBABB\uD588\uC2B5\uB2C8\uB2E4.'); } finally { setReady(true); } }, []);
   useEffect(() => {
     const reload = () => { try { const saved = JSON.parse(localStorage.getItem(key) ?? '{}'); if (saved.entries) setEntries(saved.entries); } catch {} };
     window.addEventListener('portfolioCashLedgerChanged', reload);
@@ -78,7 +79,7 @@ export default function CashLedger({ holdings, trades, fx, onSummaryChange, onEn
     save(opening, editing ? entries.map(e => e.id === editing ? item : e) : [...entries, item]);
     setAmount(''); setReceived(''); setNote(''); setStockId(''); setSourceDividendId(''); setEditing(null);
   }
-  return <details className="bg-white rounded-xl border p-4 text-sm"><summary className="cursor-pointer font-semibold">상세 현금 기록 {ready && opening.shin?.USD != null && <span className="float-right font-normal text-gray-500">신한 {money(balance('shin','USD'),'USD')}</span>}</summary><div className="space-y-4 pt-4">
+  return <details className="bg-white rounded-xl border p-4 text-sm"><summary className="cursor-pointer font-semibold">상세 현금 기록 {ready && <span className="float-right font-normal text-gray-500">{opening.mini?.KRW != null && `미니 ${money(balance('mini','KRW'))} · `}{opening.shin?.USD != null && `신한 ${money(balance('shin','USD'),'USD')}`}</span>}</summary><div className="space-y-4 pt-4">
     <h3 className="font-semibold">{'\uACC4\uC88C\uBCC4 \uC794\uC5EC \uD604\uAE08'}</h3>
     <p className="text-xs text-gray-500">{'\uC2DC\uC791 \uC794\uACE0\uB97C \uC785\uB825\uD55C \uB4A4 \uBC30\uB2F9\uAE08\u00B7\uD658\uC804\u00B7\uCD94\uAC00 \uC785\uCD9C\uAE08\uACFC \uC774\uD6C4 \uB9E4\uB9E4\uB97C \uBC18\uC601\uD569\uB2C8\uB2E4. \uC2A4\uD06C\uB9B0\uC0F7\uC758 \uACFC\uAC70 \uAC70\uB798\uB294 \uC911\uBCF5 \uC801\uC6A9\uD558\uC9C0 \uC54A\uC2B5\uB2C8\uB2E4.'}</p>
     {accounts.map(a => <div key={a} className="border rounded-lg p-3 space-y-2">
@@ -94,7 +95,7 @@ export default function CashLedger({ holdings, trades, fx, onSummaryChange, onEn
       {kind === 'dividend' && <select aria-label="배당 지급 종목" value={stockId} required onChange={e => setStockId(e.target.value)} className="border rounded p-2"><option value="">배당 지급 종목 선택</option>{accountHoldings.map(h => <option key={h.id} value={h.id}>{h.name}</option>)}</select>}
       <input aria-label="Date" type="date" value={date} onChange={e=>setDate(e.target.value)} className="border rounded p-2" required />
       <select aria-label="Currency" value={currency} onChange={e=>setCurrency(e.target.value as Currency)} className="border rounded p-2"><option>USD</option><option>KRW</option></select>
-      {kind === 'exchange' && currency === 'USD' && <select aria-label="환전할 배당금 출처" value={sourceDividendId} onChange={e => setSourceDividendId(e.target.value)} className="border rounded p-2"><option value="">배당금 출처 (선택)</option>{entries.filter(e => e.kind === 'dividend' && e.account === account && e.currency === 'USD' && e.date <= date).map(e => <option key={e.id} value={e.id}>{e.date} {stockName(e.stockId)} {money(e.amount, 'USD')}</option>)}</select>}
+      {kind === 'exchange' && currency === 'USD' && <select aria-label="환전할 배당금 출처" value={sourceDividendId} onChange={e => setSourceDividendId(e.target.value)} className="border rounded p-2"><option value="">배당금 출처 (선택)</option>{entries.filter(e => e.kind === 'dividend' && !e.historical && e.account === account && e.currency === 'USD' && e.date <= date).map(e => <option key={e.id} value={e.id}>{e.date} {stockName(e.stockId)} {money(e.amount, 'USD')}</option>)}</select>}
       <input aria-label="Amount" type="number" min="0.000001" step="any" placeholder="Amount" value={amount} onChange={e=>setAmount(e.target.value)} className="border rounded p-2 w-28" required />
       {kind === 'exchange' && <input aria-label="Received" type="number" min="0.000001" step="any" placeholder={currency === 'USD' ? 'Received KRW' : 'Received USD'} value={received} onChange={e=>setReceived(e.target.value)} className="border rounded p-2 w-36" required />}
       <input aria-label="Memo" placeholder="Memo" value={note} onChange={e=>setNote(e.target.value)} className="border rounded p-2 w-28" />
