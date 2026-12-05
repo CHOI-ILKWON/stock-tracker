@@ -20,6 +20,7 @@ import StockTab from './StockTab';
 import AddStockModal from './AddStockModal';
 import CashLedger, { CashEntry, CashSummary } from './CashLedger';
 import { removeDividendFormData } from '@/lib/remove-dividend-form-data';
+import { applyShinHoldingsSnapshot } from '@/lib/shin-broker-update';
 
 const EMPTY_TECH: Technicals = {
   ma20: null, ma60: null, rsi14: null, ma20Yesterday: null, recentCloses: [],
@@ -73,6 +74,9 @@ export default function StockTracker() {
         localStorage.setItem('stockTrades', JSON.stringify(ledger));
         localStorage.setItem('portfolioSnapshotV1', '1');
       }
+      const brokerSnapshot = applyShinHoldingsSnapshot(saved, ledger);
+      saved = brokerSnapshot.holdings;
+      ledger = brokerSnapshot.trades;
       setHoldings(saved);
       holdingsRef.current = saved;
       setTrades(ledger);
@@ -371,7 +375,7 @@ export default function StockTracker() {
           loading={loading}
           trades={trades[holdings[activeTab - 1]?.id ?? ''] ?? []}
           dividendsReceived={cashEntries.filter(e => e.kind === 'dividend' && e.stockId === holdings[activeTab - 1]?.id)}
-          dividendSources={cashEntries.filter(e => e.kind === 'dividend' && (e.account === (holdings[activeTab - 1]?.id.startsWith('mini_') || holdings[activeTab - 1]?.account === '미니스탁' ? 'mini' : 'shin'))).map(e => ({
+          dividendSources={cashEntries.filter(e => e.kind === 'dividend' && !e.historical && (e.account === (holdings[activeTab - 1]?.id.startsWith('mini_') || holdings[activeTab - 1]?.account === '미니스탁' ? 'mini' : 'shin'))).map(e => ({
             id: e.id, date: e.date, label: `${e.date} ${holdings.find(h => h.id === e.stockId)?.name ?? '종목 미지정'} ${e.amount} ${e.currency}${cashEntries.some(x => x.kind === 'exchange' && x.sourceDividendId === e.id) ? ' · 환전 기록 있음' : ''}`
           }))}
           onAddTrade={(trade) => addTrade(holdings[activeTab - 1].id, trade)}

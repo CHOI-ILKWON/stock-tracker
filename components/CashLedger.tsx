@@ -3,11 +3,12 @@ import { useEffect, useMemo, useState } from 'react';
 import { StockHolding, Trade } from '@/lib/types';
 import { money } from '@/lib/portfolio';
 import { removeDividendFormData } from '@/lib/remove-dividend-form-data';
+import { applyShinCashSnapshot } from '@/lib/shin-broker-update';
 
 type Account = 'mini' | 'shin';
 type Currency = 'USD' | 'KRW';
 type Kind = 'deposit' | 'withdraw' | 'exchange' | 'dividend';
-export type CashEntry = { id: string; date: string; account: Account; kind: Kind; currency: Currency; amount: number; stockId?: string; sourceDividendId?: string; received?: number; note?: string; targetId?: string; purchaseKrw?: number; remainder?: number };
+export type CashEntry = { id: string; date: string; account: Account; kind: Kind; currency: Currency; amount: number; stockId?: string; sourceDividendId?: string; received?: number; note?: string; targetId?: string; purchaseKrw?: number; remainder?: number; historical?: boolean };
 type Entry = CashEntry;
 const key = 'portfolioCashLedgerV1';
 const accounts: Account[] = ['mini', 'shin'];
@@ -32,7 +33,7 @@ export default function CashLedger({ holdings, trades, fx, onSummaryChange, onEn
   const [editing, setEditing] = useState<string | null>(null);
   const [error, setError] = useState('');
   const [ready, setReady] = useState(false);
-  useEffect(() => { try { removeDividendFormData(); const saved = JSON.parse(localStorage.getItem(key) ?? '{}'); if (saved.opening) setOpening(saved.opening); if (saved.entries) setEntries(saved.entries); } catch { setError('\uC800\uC7A5\uB41C \uD604\uAE08 \uAE30\uB85D\uC744 \uC77D\uC9C0 \uBABB\uD588\uC2B5\uB2C8\uB2E4.'); } finally { setReady(true); } }, []);
+  useEffect(() => { try { removeDividendFormData(); applyShinCashSnapshot(); const saved = JSON.parse(localStorage.getItem(key) ?? '{}'); if (saved.opening) setOpening(saved.opening); if (saved.entries) setEntries(saved.entries); } catch { setError('\uC800\uC7A5\uB41C \uD604\uAE08 \uAE30\uB85D\uC744 \uC77D\uC9C0 \uBABB\uD588\uC2B5\uB2C8\uB2E4.'); } finally { setReady(true); } }, []);
   useEffect(() => {
     const reload = () => { try { const saved = JSON.parse(localStorage.getItem(key) ?? '{}'); if (saved.entries) setEntries(saved.entries); } catch {} };
     window.addEventListener('portfolioCashLedgerChanged', reload);
@@ -44,7 +45,7 @@ export default function CashLedger({ holdings, trades, fx, onSummaryChange, onEn
   }
   function balance(a: Account, c: Currency) {
     let value = Number(opening[a]?.[c]) || 0;
-    for (const e of entries.filter(e => e.account === a)) {
+    for (const e of entries.filter(e => e.account === a && !e.historical)) {
       if (e.kind === 'exchange') value += e.currency === c ? -e.amount : e.received ?? 0;
       else if (e.currency === c) value += (e.kind === 'withdraw' ? -1 : 1) * e.amount;
     }
@@ -61,8 +62,8 @@ export default function CashLedger({ holdings, trades, fx, onSummaryChange, onEn
       balance(a, 'USD') >= -0.00001 && balance(a, 'KRW') >= -0.01
     );
     const openingCashKrw = accounts.reduce((n, a) => n + krw(Number(opening[a]?.USD) || 0, 'USD') + (Number(opening[a]?.KRW) || 0), 0);
-    const depositsKrw = entries.filter(e => e.kind === 'deposit').reduce((n, e) => n + krw(e.amount, e.currency), 0);
-    const withdrawalsKrw = entries.filter(e => e.kind === 'withdraw').reduce((n, e) => n + krw(e.amount, e.currency), 0);
+    const depositsKrw = entries.filter(e => e.kind === 'deposit' && !e.historical).reduce((n, e) => n + krw(e.amount, e.currency), 0);
+    const withdrawalsKrw = entries.filter(e => e.kind === 'withdraw' && !e.historical).reduce((n, e) => n + krw(e.amount, e.currency), 0);
     const cashKrw = accounts.reduce((n, a) => n + krw(balance(a, 'USD'), 'USD') + balance(a, 'KRW'), 0);
     return { cashKrw, openingCashKrw, depositsKrw, withdrawalsKrw, complete };
   }, [opening, entries, holdings, trades, fx, ready]);
@@ -77,7 +78,7 @@ export default function CashLedger({ holdings, trades, fx, onSummaryChange, onEn
     save(opening, editing ? entries.map(e => e.id === editing ? item : e) : [...entries, item]);
     setAmount(''); setReceived(''); setNote(''); setStockId(''); setSourceDividendId(''); setEditing(null);
   }
-  return <details className="bg-white rounded-xl border p-4 text-sm"><summary className="cursor-pointer font-semibold">상세 현금 기록</summary><div className="space-y-4 pt-4">
+  return <details className="bg-white rounded-xl border p-4 text-sm"><summary className="cursor-pointer font-semibold">상세 현금 기록 {ready && opening.shin?.USD != null && <span className="float-right font-normal text-gray-500">신한 {money(balance('shin','USD'),'USD')}</span>}</summary><div className="space-y-4 pt-4">
     <h3 className="font-semibold">{'\uACC4\uC88C\uBCC4 \uC794\uC5EC \uD604\uAE08'}</h3>
     <p className="text-xs text-gray-500">{'\uC2DC\uC791 \uC794\uACE0\uB97C \uC785\uB825\uD55C \uB4A4 \uBC30\uB2F9\uAE08\u00B7\uD658\uC804\u00B7\uCD94\uAC00 \uC785\uCD9C\uAE08\uACFC \uC774\uD6C4 \uB9E4\uB9E4\uB97C \uBC18\uC601\uD569\uB2C8\uB2E4. \uC2A4\uD06C\uB9B0\uC0F7\uC758 \uACFC\uAC70 \uAC70\uB798\uB294 \uC911\uBCF5 \uC801\uC6A9\uD558\uC9C0 \uC54A\uC2B5\uB2C8\uB2E4.'}</p>
     {accounts.map(a => <div key={a} className="border rounded-lg p-3 space-y-2">
@@ -102,7 +103,7 @@ export default function CashLedger({ holdings, trades, fx, onSummaryChange, onEn
     {kind === 'exchange' && Number(amount) > 0 && Number(received) > 0 && <p>{'\uC801\uC6A9 \uD658\uC728'} {currency === 'USD' ? (Number(received)/Number(amount)).toFixed(2) : (Number(amount)/Number(received)).toFixed(2)} KRW/USD</p>}
     {error && <p role="alert" className="text-red-600">{error}</p>}
     <p className="text-xs text-gray-500">세후 받은 배당금을 기록하세요. 재투자할 종목 탭에서 ‘매수 기록’ → ‘배당 재투자’를 선택하면 현금에서 매수금이 차감됩니다. 미니스탁은 먼저 USD → KRW 환전을 기록하세요.</p>
-    {[...entries].filter(e => !e.targetId && !entries.some(d => d.targetId && d.id === e.sourceDividendId)).sort((a,b)=>b.date.localeCompare(a.date)).map(e=><div key={e.id} className="flex flex-wrap gap-2 justify-between border-t pt-2"><span>{e.date} {names[e.account]} {labels[e.kind]}{e.kind === 'dividend' ? ` · ${stockName(e.stockId)}` : ''}{e.sourceDividendId ? ` · ${stockName(entries.find(d => d.id === e.sourceDividendId)?.stockId)} 배당` : ''} {money(e.amount,e.currency)}{e.received != null && ` \u2192 ${money(e.received,e.currency === 'USD' ? 'KRW' : 'USD')} (적용 환율 ${e.currency === 'USD' ? (e.received / e.amount).toFixed(2) : (e.amount / e.received).toFixed(2)})`} {e.note}</span><div className="flex gap-3"><button type="button" onClick={()=>{setEditing(e.id);setAccount(e.account);setKind(e.kind);setStockId(e.stockId ?? '');setSourceDividendId(e.sourceDividendId ?? '');setCurrency(e.currency);setAmount(String(e.amount));setReceived(String(e.received ?? ''));setDate(e.date);setNote(e.note ?? '')}}>{'\uC218\uC815'}</button><button type="button" className="text-red-600" onClick={()=>save(opening,entries.filter(x=>x.id!==e.id))}>{'\uC0AD\uC81C'}</button></div></div>)}
+    {[...entries].filter(e => !e.targetId && !entries.some(d => d.targetId && d.id === e.sourceDividendId)).sort((a,b)=>b.date.localeCompare(a.date)).map(e=><div key={e.id} className="flex flex-wrap gap-2 justify-between border-t pt-2"><span>{e.date} {names[e.account]} {labels[e.kind]}{e.kind === 'dividend' ? ` · ${stockName(e.stockId)}` : ''}{e.sourceDividendId ? ` · ${stockName(entries.find(d => d.id === e.sourceDividendId)?.stockId)} 배당` : ''} {money(e.amount,e.currency)}{e.received != null && ` \u2192 ${money(e.received,e.currency === 'USD' ? 'KRW' : 'USD')} (적용 환율 ${e.currency === 'USD' ? (e.received / e.amount).toFixed(2) : (e.amount / e.received).toFixed(2)})`} {e.note}</span>{!e.historical && <div className="flex gap-3"><button type="button" onClick={()=>{setEditing(e.id);setAccount(e.account);setKind(e.kind);setStockId(e.stockId ?? '');setSourceDividendId(e.sourceDividendId ?? '');setCurrency(e.currency);setAmount(String(e.amount));setReceived(String(e.received ?? ''));setDate(e.date);setNote(e.note ?? '')}}>{'\uC218\uC815'}</button><button type="button" className="text-red-600" onClick={()=>save(opening,entries.filter(x=>x.id!==e.id))}>{'\uC0AD\uC81C'}</button></div>}</div>)}
     {entries.some(e => e.kind === 'dividend' && !e.targetId) && <div className="border-t pt-3 space-y-2">
       <h4 className="font-semibold">배당금 사용 내역</h4>
       {entries.filter(e => e.kind === 'dividend' && !e.targetId).sort((a,b) => b.date.localeCompare(a.date)).map(dividend => {
