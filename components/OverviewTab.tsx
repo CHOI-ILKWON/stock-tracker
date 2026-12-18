@@ -41,7 +41,7 @@ export default function OverviewTab({ stocks: originalStocks, openingHoldings, p
   const krEval = sum(kr, 'evalAmount'), krCost = sum(kr, 'totalCost');
   const accountOf = (h: StockHolding) => h.id.startsWith('mini_') || h.account === '미니스탁' ? 'mini' : 'shin';
   const snapshot = openingHoldings.filter(h => h.snapshotDate && h.market === 'US');
-  const initialCost = (h: StockHolding) => h.currency === 'USD' ? h.costKrw ?? 0 : h.totalCost;
+  const initialCost = (h: StockHolding) => h.currency === 'USD' ? h.costKrw ?? h.totalCost * (fx?.price ?? 0) : h.totalCost;
   const baseline = (account: string) => snapshot.filter(h => accountOf(h) === account).reduce((n, h) => n + initialCost(h), 0);
   const miniInitial = baseline('mini'), shinInitial = baseline('shin');
   const knownOpeningFor = (account: 'mini' | 'shin') => snapshot.filter(h => accountOf(h) === account).reduce((n, h) => n + (h.currency === 'USD'

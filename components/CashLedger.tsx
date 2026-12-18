@@ -5,16 +5,17 @@ import { money } from '@/lib/portfolio';
 import { removeDividendFormData } from '@/lib/remove-dividend-form-data';
 import { applyShinCashSnapshot } from '@/lib/shin-broker-update';
 import { applyMiniCashSnapshot } from '@/lib/mini-broker-update';
+import brokerCash from '@/lib/new-cash-entries.json';
 
 type Account = 'mini' | 'shin';
 type Currency = 'USD' | 'KRW';
-type Kind = 'deposit' | 'withdraw' | 'exchange' | 'dividend';
+type Kind = 'deposit' | 'withdraw' | 'exchange' | 'dividend' | 'interest';
 export type CashEntry = { id: string; date: string; account: Account; kind: Kind; currency: Currency; amount: number; stockId?: string; sourceDividendId?: string; received?: number; note?: string; targetId?: string; purchaseKrw?: number; remainder?: number; historical?: boolean };
 type Entry = CashEntry;
 const key = 'portfolioCashLedgerV1';
 const accounts: Account[] = ['mini', 'shin'];
 const names: Record<Account, string> = { mini: '\uBBF8\uB2C8\uC2A4\uD0C1', shin: '\uC2E0\uD55C\uD22C\uC790' };
-const labels: Record<Kind, string> = { dividend: '\uBC30\uB2F9\uAE08', deposit: '\uB0B4 \uB3C8 \uC785\uAE08', withdraw: '\uCD9C\uAE08', exchange: '\uD658\uC804' };
+const labels: Record<Kind, string> = { dividend: '\uBC30\uB2F9\uAE08', deposit: '\uB0B4 \uB3C8 \uC785\uAE08', withdraw: '\uCD9C\uAE08', exchange: '\uD658\uC804', interest: '\uC608\uD0C1\uAE08 \uC774\uC6A9\uB8CC' };
 const empty = { mini: { USD: null, KRW: null }, shin: { USD: null, KRW: null } };
 type Opening = Record<Account, Record<Currency, number | null>>;
 export type CashSummary = { cashKrw: number; openingCashKrw: number; depositsKrw: number; withdrawalsKrw: number; complete: boolean };
@@ -34,7 +35,20 @@ export default function CashLedger({ holdings, trades, fx, onSummaryChange, onEn
   const [editing, setEditing] = useState<string | null>(null);
   const [error, setError] = useState('');
   const [ready, setReady] = useState(false);
-  useEffect(() => { try { removeDividendFormData(); applyShinCashSnapshot(); applyMiniCashSnapshot(); const saved = JSON.parse(localStorage.getItem(key) ?? '{}'); if (saved.opening) setOpening(saved.opening); if (saved.entries) setEntries(saved.entries); } catch { setError('\uC800\uC7A5\uB41C \uD604\uAE08 \uAE30\uB85D\uC744 \uC77D\uC9C0 \uBABB\uD588\uC2B5\uB2C8\uB2E4.'); } finally { setReady(true); } }, []);
+  useEffect(() => { try {
+    removeDividendFormData(); applyShinCashSnapshot(); applyMiniCashSnapshot();
+    const saved = JSON.parse(localStorage.getItem(key) ?? '{}');
+    const existing: Entry[] = Array.isArray(saved.entries) ? saved.entries : [];
+    const added = localStorage.getItem('brokerCashSeed20261218') ? [] : (brokerCash as Entry[]).filter(item => !existing.some(e =>
+      e.id === item.id || (e.date === item.date && e.account === item.account &&
+        e.kind === item.kind && e.currency === item.currency &&
+        Math.abs(e.amount - item.amount) < 0.00001 && e.stockId === item.stockId)));
+    const merged = [...existing, ...added];
+    localStorage.setItem(key, JSON.stringify({ ...saved, entries: merged }));
+    localStorage.setItem('brokerCashSeed20261218', '1');
+    if (saved.opening) setOpening(saved.opening);
+    setEntries(merged);
+  } catch { setError('\uC800\uC7A5\uB41C \uD604\uAE08 \uAE30\uB85D\uC744 \uC77D\uC9C0 \uBABB\uD588\uC2B5\uB2C8\uB2E4.'); } finally { setReady(true); } }, []);
   useEffect(() => {
     const reload = () => { try { const saved = JSON.parse(localStorage.getItem(key) ?? '{}'); if (saved.entries) setEntries(saved.entries); } catch {} };
     window.addEventListener('portfolioCashLedgerChanged', reload);
@@ -81,6 +95,7 @@ export default function CashLedger({ holdings, trades, fx, onSummaryChange, onEn
   }
   return <details className="bg-white rounded-xl border p-4 text-sm"><summary className="cursor-pointer font-semibold">상세 현금 기록 {ready && <span className="float-right font-normal text-gray-500">{opening.mini?.KRW != null && `미니 ${money(balance('mini','KRW'))} · `}{opening.shin?.USD != null && `신한 ${money(balance('shin','USD'),'USD')}`}</span>}</summary><div className="space-y-4 pt-4">
     <h3 className="font-semibold">{'\uACC4\uC88C\uBCC4 \uC794\uC5EC \uD604\uAE08'}</h3>
+    <p className="text-xs text-gray-600">12월 18일 증권사 확인 잔액: 미니스탁 573원·0 USD, 신한 CMA 452원·0.07 USD. 신한은 12월 5일 이후 전체 현금 거래 내역이 없어 계산 잔액과 구분합니다.</p>
     <p className="text-xs text-gray-500">{'\uC2DC\uC791 \uC794\uACE0\uB97C \uC785\uB825\uD55C \uB4A4 \uBC30\uB2F9\uAE08\u00B7\uD658\uC804\u00B7\uCD94\uAC00 \uC785\uCD9C\uAE08\uACFC \uC774\uD6C4 \uB9E4\uB9E4\uB97C \uBC18\uC601\uD569\uB2C8\uB2E4. \uC2A4\uD06C\uB9B0\uC0F7\uC758 \uACFC\uAC70 \uAC70\uB798\uB294 \uC911\uBCF5 \uC801\uC6A9\uD558\uC9C0 \uC54A\uC2B5\uB2C8\uB2E4.'}</p>
     {accounts.map(a => <div key={a} className="border rounded-lg p-3 space-y-2">
       <strong>{names[a]}</strong>

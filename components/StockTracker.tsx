@@ -22,6 +22,7 @@ import CashLedger, { CashEntry, CashSummary } from './CashLedger';
 import { removeDividendFormData } from '@/lib/remove-dividend-form-data';
 import { applyShinHoldingsSnapshot } from '@/lib/shin-broker-update';
 import { applyMiniHoldingsSnapshot } from '@/lib/mini-broker-update';
+import { mergeBrokerTrades } from '@/lib/broker-import';
 
 const EMPTY_TECH: Technicals = {
   ma20: null, ma60: null, rsi14: null, ma20Yesterday: null, recentCloses: [],
@@ -81,6 +82,19 @@ export default function StockTracker() {
       const miniSnapshot = applyMiniHoldingsSnapshot(saved, ledger);
       saved = miniSnapshot.holdings;
       ledger = miniSnapshot.trades;
+      if (!localStorage.getItem('shinGeneralSeed20261218')) {
+        saved = mergeUSHoldings(saved);
+        localStorage.setItem('stockHoldings', JSON.stringify(saved));
+        localStorage.setItem('shinGeneralSeed20261218', '1');
+      }
+      if (!localStorage.getItem('brokerTradeSeed20261218')) {
+        ledger = mergeBrokerTrades(ledger, saved);
+        localStorage.setItem('stockHoldings', JSON.stringify(saved));
+        localStorage.setItem('stockTrades', JSON.stringify(ledger));
+        localStorage.setItem('brokerTradeSeed20261218', '1');
+      } else {
+        localStorage.setItem('stockHoldings', JSON.stringify(saved));
+      }
       setHoldings(saved);
       holdingsRef.current = saved;
       setTrades(ledger);

@@ -1,0 +1,8 @@
+[
+  { "id": "broker-mini-o-div-20261215", "date": "2026-12-15", "account": "mini", "kind": "dividend", "currency": "USD", "amount": 37.05, "stockId": "mini_o", "note": "리얼티인컴 세후 배당" },
+  { "id": "broker-mini-interest-20261207", "date": "2026-12-07", "account": "mini", "kind": "interest", "currency": "USD", "amount": 0.03, "note": "외화예탁금 이용료" },
+  { "id": "broker-mini-interest-krw-20261208", "date": "2026-12-08", "account": "mini", "kind": "interest", "currency": "KRW", "amount": 25, "note": "예탁금 이용료" },
+  { "id": "broker-mini-exchange-20261215", "date": "2026-12-15", "account": "mini", "kind": "exchange", "currency": "USD", "amount": 37.08, "received": 49585, "sourceDividendId": "broker-mini-o-div-20261215", "note": "배당 37.05달러와 예탁금 이용료 0.03달러 환전" },
+  { "id": "broker-shin-hoow-div-20261208", "date": "2026-12-08", "account": "shin", "kind": "dividend", "currency": "KRW", "amount": 1657, "stockId": "shin_hoow", "note": "HOOW 세후 1.26달러, 원화 입금" },
+  { "id": "broker-shin-hoow-div-20261215", "date": "2026-12-15", "account": "shin", "kind": "dividend", "currency": "KRW", "amount": 1335, "stockId": "shin_hoow", "note": "HOOW 세후 1.01달러, 원화 입금" }
+]

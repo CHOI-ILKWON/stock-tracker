@@ -1,0 +1,46 @@
+{
+  "mini_o": [
+    {
+      "id": "broker-mini-o-20261215",
+      "type": "buy",
+      "date": "2026-12-15",
+      "shares": 0.312405,
+      "amount": 25055,
+      "price": 80200.3809157984,
+      "funding": "dividend",
+      "dividendSourceId": "broker-mini-o-div-20261215"
+    }
+  ],
+  "mini_spy": [
+    {
+      "id": "broker-mini-spy-20261215",
+      "type": "buy",
+      "date": "2026-12-15",
+      "shares": 0.025541,
+      "amount": 24056,
+      "price": 941858.1887944873,
+      "funding": "dividend",
+      "dividendSourceId": "broker-mini-o-div-20261215"
+    }
+  ],
+  "shin_jepi": [
+    {
+      "id": "broker-shin-jepi-20261215",
+      "type": "buy",
+      "date": "2026-12-15",
+      "shares": 0.02452,
+      "amount": 1.3349,
+      "price": 54.44127243066884
+    }
+  ],
+  "shin_spy": [
+    {
+      "id": "broker-shin-spy-20261215",
+      "type": "buy",
+      "date": "2026-12-15",
+      "shares": 0.00192,
+      "amount": 1.3328,
+      "price": 694.1666666666666
+    }
+  ]
+}
