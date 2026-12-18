@@ -1,5 +1,4 @@
 import { StockHolding } from './types';
-import { SHIN_GENERAL_HOLDINGS } from './new-shin-holdings';
 
 // Broker balances on 2026-12-03. Historical purchases are already included.
 export const US_HOLDINGS: StockHolding[] = [
@@ -17,5 +16,5 @@ export const US_HOLDINGS: StockHolding[] = [
 
 export function mergeUSHoldings(existing: StockHolding[]) {
   const ids = new Set(existing.map(h => h.id));
-  return [...existing, ...[...US_HOLDINGS, ...SHIN_GENERAL_HOLDINGS].filter(h => !ids.has(h.id))];
+  return [...existing, ...US_HOLDINGS.filter(h => !ids.has(h.id))];
 }

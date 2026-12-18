@@ -82,11 +82,11 @@ export default function StockTracker() {
       const miniSnapshot = applyMiniHoldingsSnapshot(saved, ledger);
       saved = miniSnapshot.holdings;
       ledger = miniSnapshot.trades;
-      if (!localStorage.getItem('shinGeneralSeed20261218')) {
-        saved = mergeUSHoldings(saved);
-        localStorage.setItem('stockHoldings', JSON.stringify(saved));
-        localStorage.setItem('shinGeneralSeed20261218', '1');
-      }
+      // The broker's displayed account total already covers these positions.
+      // A previous release added them a second time as separate holdings.
+      const duplicateIds = new Set(['shinmain_spy', 'shinmain_o', 'shinmain_brkb']);
+      saved = saved.filter(h => !duplicateIds.has(h.id));
+      localStorage.setItem('stockHoldings', JSON.stringify(saved));
       if (!localStorage.getItem('brokerTradeSeed20261218')) {
         ledger = mergeBrokerTrades(ledger, saved);
         localStorage.setItem('stockHoldings', JSON.stringify(saved));
