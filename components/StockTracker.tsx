@@ -23,6 +23,7 @@ import { removeDividendFormData } from '@/lib/remove-dividend-form-data';
 import { applyShinHoldingsSnapshot } from '@/lib/shin-broker-update';
 import { applyMiniHoldingsSnapshot } from '@/lib/mini-broker-update';
 import { mergeBrokerTrades } from '@/lib/broker-import';
+import PortfolioTransfer from './PortfolioTransfer';
 
 const EMPTY_TECH: Technicals = {
   ma20: null, ma60: null, rsi14: null, ma20Yesterday: null, recentCloses: [],
@@ -332,8 +333,9 @@ export default function StockTracker() {
       <div className="flex items-center justify-between mb-4">
         <h1 className="text-lg font-bold text-gray-900">주식 트래커</h1>
         <div className="flex items-center gap-2">
+          <PortfolioTransfer />
           {lastUpdated && (
-            <span className="text-xs text-gray-400">
+            <span className="hidden sm:inline text-xs text-gray-400">
               {lastUpdated.toLocaleTimeString('ko-KR', {
                 hour: '2-digit',
                 minute: '2-digit',
@@ -417,3 +419,4 @@ export default function StockTracker() {
     </div>
   );
 }
+
