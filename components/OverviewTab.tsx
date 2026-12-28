@@ -70,8 +70,8 @@ export default function OverviewTab({ stocks: originalStocks, openingHoldings, p
     new Intl.NumberFormat('ko-KR', { maximumFractionDigits: currency === 'USD' ? 4 : 0 }).format(n);
   const cards = [
     { label: '총 투자금액', value: fmt(totalCost), usValue: fmt(usCost), krValue: fmt(krCost), color: 'text-gray-900' },
-    { label: '총 평가금액', value: fmt(totalEval), usValue: fmt(usEval), krValue: fmt(krEval), color: 'text-gray-900' },
     { label: '총 수익', value: fmt(totalProfit), usValue: fmt(usEval-usCost), krValue: fmt(krEval-krCost), color: profitColor(totalProfit) },
+    { label: '총 평가금액', value: fmt(totalEval), usValue: fmt(usEval), krValue: fmt(krEval), color: 'text-gray-900' },
     { label: '총 수익률', value: fmtPct(totalProfitRate), usValue: fmtPct(usCost ? (usEval-usCost)/usCost*100 : 0), krValue: fmtPct(krCost ? (krEval-krCost)/krCost*100 : 0), color: profitColor(totalProfitRate) },
   ];
 
@@ -80,11 +80,27 @@ export default function OverviewTab({ stocks: originalStocks, openingHoldings, p
     <div className="space-y-4">
       <p className="text-xs text-gray-500">USD/KRW {fx?.price ? money(fx.price) : '조회 불가'} · {fx?.marketTime ? new Date(fx.marketTime * 1000).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul' }) + ' KST' : '2026-12-03 잔고에서 역산한 참고 환율'}</p>
       <div className="grid grid-cols-2 gap-2 sm:gap-3">
-        {cards.map(card => <div key={card.label} className="min-w-0 bg-white rounded-xl p-3 border border-gray-100 shadow-sm">
+        {cards.map(card => <div key={card.label} className={`min-w-0 bg-white rounded-xl p-3 border border-gray-100 shadow-sm ${card.label === '총 투자금액' || card.label === '총 수익' ? 'col-span-2' : ''}`}>
           <div className="text-xs text-gray-400 mb-1">{card.label}</div>
-          <div className={`font-bold tabular-nums whitespace-nowrap text-[clamp(15px,3.8vw,24px)] tracking-tight ${card.color}`}>{hasData ? card.value : '-'}</div>
+          {card.label === '총 투자금액' || card.label === '총 수익' ? (
+            <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-end gap-2">
+              <div className="min-w-0">
+                <div className="text-[11px] text-gray-500">내 돈 기준</div>
+                <div className={`font-bold tabular-nums whitespace-nowrap text-[clamp(17px,4.5vw,26px)] tracking-tight ${card.label === '총 수익' && personalProfit != null ? profitColor(personalProfit) : 'text-gray-900'}`}>
+                  {hasData && pureBasis != null ? fmt(card.label === '총 투자금액' ? pureBasis : personalProfit!) : '-'}
+                </div>
+              </div>
+              <span className="pb-1 text-gray-300">/</span>
+              <div className="min-w-0">
+                <div className="text-[11px] text-gray-500">전체 기준</div>
+                <div className={`font-bold tabular-nums whitespace-nowrap text-[clamp(17px,4.5vw,26px)] tracking-tight ${card.color}`}>
+                  {hasData ? card.value : '-'}
+                </div>
+              </div>
+            </div>
+          ) : <div className={`font-bold tabular-nums whitespace-nowrap text-[clamp(15px,3.8vw,24px)] tracking-tight ${card.color}`}>{hasData ? card.value : '-'}</div>}
           <div className="mt-1 text-[11px] leading-4 text-gray-500 tabular-nums whitespace-nowrap">
-            <div>(한) {hasData ? card.krValue : '-'}</div>
+            <div>(한){card.label === '총 수익' ? ' 수익' : ''} {hasData ? card.krValue : '-'}</div>
             {card.label === '총 투자금액' ? (
               <>
                 <div>(미) 내 돈 {hasData && usPersonalCost != null ? fmt(usPersonalCost) : '-'}</div>
@@ -92,12 +108,7 @@ export default function OverviewTab({ stocks: originalStocks, openingHoldings, p
                 {!classified && <div>(미) 미분류 {hasData ? fmt(usCost - knownDividend) : '-'}</div>}
               </>
             ) : <div>(미) {card.label === '총 수익' || card.label === '총 수익률' ? '전체 ' : ''}{hasData ? card.usValue : '-'}</div>}
-            {card.label === '총 수익' && (
-              <div className="mt-1 border-t border-gray-100 pt-1 text-gray-700">
-                <div>(미) 내 돈 기준 {usPersonalCost == null || !hasData ? '-' : fmt(usEval - usPersonalCost)}</div>
-                <div>전체 내 돈 기준 {personalProfit == null ? '-' : fmt(personalProfit)}</div>
-              </div>
-            )}
+            {card.label === '총 수익' && <div>(미) 내 돈 기준 {usPersonalCost == null || !hasData ? '-' : fmt(usEval - usPersonalCost)}</div>}
             {card.label === '총 수익률' && (
               <div className="mt-1 border-t border-gray-100 pt-1 text-gray-700">
                 <div>(미) 내 돈 기준 {usPersonalCost == null || !hasData || usPersonalCost <= 0 ? '-' : fmtPct((usEval - usPersonalCost) / usPersonalCost * 100)}</div>
@@ -205,3 +216,4 @@ export default function OverviewTab({ stocks: originalStocks, openingHoldings, p
     </div>
   );
 }
+
