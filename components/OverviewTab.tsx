@@ -85,7 +85,7 @@ export default function OverviewTab({ stocks: originalStocks, openingHoldings, p
           {card.label === '총 투자금액' || card.label === '총 수익' ? (
             <div>
               <div className="text-[10px] text-gray-400">내 돈 / 전체</div>
-              <div className="flex items-baseline gap-1 whitespace-nowrap font-bold tabular-nums tracking-tighter text-[clamp(9px,2.45vw,18px)]">
+              <div className="flex items-baseline gap-1 overflow-x-auto whitespace-nowrap font-bold tabular-nums tracking-tight text-[clamp(15px,3.8vw,24px)]">
                 <span className={card.label === '총 수익' && personalProfit != null ? profitColor(personalProfit) : 'text-gray-900'}>
                   {hasData && pureBasis != null ? fmt(card.label === '총 투자금액' ? pureBasis : personalProfit!) : '-'}
                 </span>
